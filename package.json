@@ -38,10 +38,10 @@
     "qrcode": "^1.5.4",
     "socket.io": "^4.8.1"
   },
-  "homepage": "https://github.com/firmantrianhidayat-gif/sendwa",
+  "homepage": "https://github.com/firmantryan/sendwa",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/firmantrianhidayat-gif/sendwa.git"
+    "url": "git+https://github.com/firmantryan/sendwa.git"
   },
   "overrides": {
     "mysql2": "$mysql2"

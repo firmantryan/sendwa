@@ -27,7 +27,7 @@ Tombol dan list memakai fitur WhatsApp tidak resmi. Keduanya bisa berhenti berfu
 Butuh Docker dengan Compose.
 
 ```bash
-git clone https://github.com/firmantrianhidayat-gif/sendwa.git
+git clone https://github.com/firmantryan/sendwa.git
 cd sendwa
 cp .env.example .env
 # ubah .env: isi DB_PASS dengan password acak yang panjang, DEFAULT_LANG=id

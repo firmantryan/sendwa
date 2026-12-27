@@ -27,7 +27,7 @@ Buttons and lists rely on unofficial WhatsApp features and may stop working or n
 You need Docker with Compose.
 
 ```bash
-git clone https://github.com/firmantrianhidayat-gif/sendwa.git
+git clone https://github.com/firmantryan/sendwa.git
 cd sendwa
 cp .env.example .env
 # edit .env: set DB_PASS to a long random password
