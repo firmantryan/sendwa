@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Fixed: `ALLOW_PRIVATE_URLS=1` did not apply to webhook addresses, so n8n on `localhost` or the same private network could not receive messages.
+
 ## 1.1.0
 
 Bot canvas

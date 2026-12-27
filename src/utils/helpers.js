@@ -55,6 +55,7 @@ function isSafeWebhookUrl(raw) {
   let u;
   try { u = new URL(raw); } catch { return false; }
   if (!['http:', 'https:'].includes(u.protocol)) return false;
+  if (process.env.ALLOW_PRIVATE_URLS === '1') return true; // n8n atau sistem lain di server / jaringan sendiri
   const h = u.hostname.toLowerCase();
   if (h === 'localhost' || h.endsWith('.local') || h.endsWith('.localhost') || h === '::1' || h === '[::1]') return false;
   if (/^(127\.|10\.|0\.|169\.254\.|192\.168\.)/.test(h)) return false;

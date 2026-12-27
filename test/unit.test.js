@@ -166,3 +166,11 @@ test('CSV cells cannot start a spreadsheet formula', () => {
   const { csvCell } = require('../src/services/contacts');
   assert.equal(csvCell('=1+1'), '"\'=1+1"'); assert.equal(csvCell('a"b'), '"a""b"');
 });
+
+test('private webhook addresses are blocked unless ALLOW_PRIVATE_URLS=1', () => {
+  const { isSafeWebhookUrl } = require('../src/utils/helpers'); const old = process.env.ALLOW_PRIVATE_URLS;
+  try {
+    delete process.env.ALLOW_PRIVATE_URLS; assert.equal(isSafeWebhookUrl('http://localhost:5678/webhook/x'), false);
+    process.env.ALLOW_PRIVATE_URLS = '1'; assert.equal(isSafeWebhookUrl('http://localhost:5678/webhook/x'), true); assert.equal(isSafeWebhookUrl('file:///etc/passwd'), false);
+  } finally { if (old === undefined) delete process.env.ALLOW_PRIVATE_URLS; else process.env.ALLOW_PRIVATE_URLS = old; }
+});
