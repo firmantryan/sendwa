@@ -1,0 +1,97 @@
+<%- include('_top') %>
+<% const MATCH = { exact: 'Sama persis', contains: 'Mengandung', starts_with: 'Diawali' }; %>
+<div class="row between" style="margin-bottom:18px">
+  <p class="muted" style="margin:0;max-width:640px">Aturan dicek dari atas ke bawah; aturan pertama yang cocok yang dipakai. Pemicu <b>klik tombol</b> memakai ID tombol balas cepat atau ID baris list.</p>
+  <button class="btn btn-dark" id="newRule"><i data-lucide="plus"></i>Aturan baru</button>
+</div>
+
+<div class="card">
+  <% if (!rows.length) { %>
+    <div class="empty"><div class="ic"><i data-lucide="bot"></i></div>Belum ada aturan auto reply.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Pemicu</th><th>Balasan</th><th>Device</th><th>Aktif</th><th></th></tr></thead>
+      <tbody>
+      <% rows.forEach(function (r) { %>
+        <tr data-id="<%= r.id %>">
+          <td>
+            <% if (r.trigger_type === 'button') { %>
+              <span class="badge plain b-blue">Klik tombol</span> <span class="mono"><%= r.trigger_button_id %></span>
+            <% } else { %>
+              <span class="badge plain b-violet"><%= MATCH[r.match_type] %></span> <b>“<%= r.keyword %>”</b>
+            <% } %>
+            <% if (r.only_private_chat) { %><div class="small muted">Hanya chat pribadi</div><% } %>
+          </td>
+          <td class="clip"><%= r.reply_text %><% if (r.reply_media_url) { %> <span class="badge plain b-gray">+ gambar</span><% } %></td>
+          <td class="small"><%= r.device_name %></td>
+          <td><label class="switch"><input type="checkbox" data-toggle <%= r.is_active ? 'checked' : '' %>><span></span></label></td>
+          <td><button class="btn btn-light btn-icon" data-del title="Hapus"><i data-lucide="trash-2"></i></button></td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+
+<script>
+(function () {
+  const devices = <%- JSON.stringify(devices).replace(/</g, '\\u003c') %>;
+  document.getElementById('newRule').onclick = () => {
+    if (!devices.length) return UI.toast('Tambah device terlebih dahulu', 'err');
+    let trig = 'keyword';
+    let mediaUrl = null;
+    const m = UI.modal({
+      title: 'Aturan auto reply',
+      body: `
+        <div class="field"><label>Device</label><select class="input" id="rDev">${devices.map((d) => `<option value="${d.id}">${UI.esc(d.name)}</option>`).join('')}</select></div>
+        <div class="field"><label>Pemicu</label><div class="seg" id="rTrig"><button type="button" class="on" data-t="keyword">Kata kunci</button><button type="button" data-t="button">Klik tombol / list</button></div></div>
+        <div id="kwWrap" class="grid g-2" style="gap:12px">
+          <div class="field"><label>Kata kunci</label><input class="input" id="rKw" placeholder="harga"></div>
+          <div class="field"><label>Cara cocok</label><select class="input" id="rMatch"><option value="contains">Mengandung</option><option value="exact">Sama persis</option><option value="starts_with">Diawali</option></select></div>
+        </div>
+        <div id="btWrap" class="field hidden"><label>ID tombol / baris list</label><input class="input mono" id="rBtn" placeholder="konfirmasi_1023"></div>
+        <div class="field"><label>Teks balasan</label><textarea class="input" id="rText" placeholder="Terima kasih, pesanan Anda kami proses."></textarea></div>
+        <div class="field"><label>Gambar <span class="muted">(opsional)</span></label><div class="row"><label class="btn btn-light btn-sm" style="cursor:pointer"><i data-lucide="upload"></i>Unggah<input type="file" accept="image/*" id="rFile" hidden></label><span class="small muted" id="rFileName"></span></div></div>
+        <label class="check"><span class="switch"><input type="checkbox" id="rPriv" checked><span></span></span>Hanya balas chat pribadi (abaikan grup)</label>`,
+      actions: [
+        { label: 'Batal' },
+        { label: 'Simpan', cls: 'btn-dark', onClick: (close, btn) => UI.run(btn, async () => {
+            await UI.api('POST', '/ajax/auto-replies', {
+              device_id: q('#rDev').value, trigger_type: trig, keyword: q('#rKw').value, match_type: q('#rMatch').value,
+              trigger_button_id: q('#rBtn').value, reply_text: q('#rText').value, reply_media_url: mediaUrl, only_private_chat: q('#rPriv').checked,
+            });
+            close(); location.reload();
+          }) },
+      ],
+    });
+    const q = (s) => m.el.querySelector(s);
+    m.el.querySelectorAll('#rTrig button').forEach((b) => b.onclick = () => {
+      trig = b.dataset.t;
+      m.el.querySelectorAll('#rTrig button').forEach((x) => x.classList.toggle('on', x === b));
+      q('#kwWrap').classList.toggle('hidden', trig !== 'keyword');
+      q('#btWrap').classList.toggle('hidden', trig !== 'button');
+    });
+    q('#rFile').onchange = function () {
+      const fd = new FormData(); fd.append('file', this.files[0]);
+      q('#rFileName').textContent = 'Mengunggah...';
+      UI.api('POST', '/ajax/upload', fd).then((r) => { mediaUrl = r.media_url; q('#rFileName').textContent = r.filename; }).catch((e) => UI.toast(e.message, 'err'));
+    };
+  };
+
+  document.addEventListener('change', (e) => {
+    if (!e.target.matches('[data-toggle]')) return;
+    const id = e.target.closest('tr').dataset.id;
+    UI.api('PATCH', `/ajax/auto-replies/${id}`, { is_active: e.target.checked }).then(() => UI.toast(e.target.checked ? 'Aturan diaktifkan' : 'Aturan dinonaktifkan')).catch((err) => UI.toast(err.message, 'err'));
+  });
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-del]');
+    if (!b) return;
+    if (!(await UI.confirm({ title: 'Hapus aturan', text: 'Aturan auto reply ini akan dihapus.', ok: 'Hapus', danger: true }))) return;
+    const tr = b.closest('tr');
+    UI.run(b, async () => { await UI.api('DELETE', `/ajax/auto-replies/${tr.dataset.id}`); tr.remove(); UI.toast('Aturan dihapus'); });
+  });
+})();
+</script>
+<%- include('_bottom') %>

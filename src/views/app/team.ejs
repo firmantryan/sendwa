@@ -1,0 +1,79 @@
+<%- include('_top') %>
+<div class="grid g-3" style="margin-bottom:18px">
+  <div class="card stat"><div class="small muted">Akun CS</div><div class="val"><%= members.length %></div></div>
+  <div class="card" style="grid-column: span 2">
+    <div class="row between" style="flex-wrap:nowrap;gap:16px">
+      <div>
+        <b>Anggota CS membalas pelanggan dari menu Chat.</b>
+        <div class="small muted" style="margin-top:4px">Mereka hanya melihat menu Chat: tidak bisa mengubah bot, device, atau pengaturan akun. Saat bot menyerahkan percakapan, semua CS mendapat pemberitahuan.</div>
+      </div>
+      <button class="btn btn-dark" id="addCs"><i data-lucide="user-plus"></i><span>Tambah CS</span></button>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <% if (!members.length) { %>
+    <div class="empty"><div class="ic"><i data-lucide="users"></i></div><b>Belum ada anggota CS</b><div class="small" style="margin-top:4px">Tambahkan CS agar tim Anda bisa mengambil alih percakapan yang tidak bisa dijawab bot.</div></div>
+  <% } else { %>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Nama</th><th>Email</th><th>Status</th><th>Menangani</th><th>Login terakhir</th><th></th></tr></thead>
+    <tbody>
+      <% members.forEach(function (m) { %>
+      <tr data-id="<%= m.id %>" data-name="<%= m.name %>" data-status="<%= m.status %>">
+        <td><b><%= m.name %></b></td>
+        <td class="muted"><%= m.email %></td>
+        <td><span class="badge <%= m.status === 'active' ? 'b-green' : 'b-gray' %>"><%= m.status === 'active' ? 'Aktif' : 'Dinonaktifkan' %></span></td>
+        <td><%= m.handling %> chat</td>
+        <td class="muted small"><%= m.last_login_at ? String(m.last_login_at).slice(0, 16) : 'Belum pernah' %></td>
+        <td class="row" style="flex-wrap:nowrap;justify-content:flex-end"><button class="btn btn-light btn-sm" data-edit>Ubah</button><button class="btn btn-danger btn-sm" data-del>Hapus</button></td>
+      </tr>
+      <% }) %>
+    </tbody>
+  </table></div>
+  <% } %>
+</div>
+
+<script>
+(function () {
+  const esc = UI.esc;
+  const form = (m) => `
+    <div class="field"><label>Nama</label><input class="input" id="tName" maxlength="100" value="${esc(m ? m.name : '')}" autocomplete="off"></div>
+    ${m ? '' : '<div class="field"><label>Email (untuk login)</label><input class="input" id="tEmail" type="email" autocomplete="off" placeholder="cs@perusahaan.com"></div>'}
+    <div class="field"><label>${m ? 'Password baru (kosongkan bila tidak diubah)' : 'Password'}</label><input class="input" id="tPass" type="password" autocomplete="new-password" placeholder="Minimal 8 karakter, 1 huruf besar, 1 simbol"></div>
+    ${m ? `<label class="check"><span class="switch"><input type="checkbox" id="tActive" ${m.status === 'active' ? 'checked' : ''}><span></span></span>Akun aktif</label>` : ''}
+    <div class="hint" style="margin-top:8px">Login CS memakai halaman masuk yang sama dengan Anda: ${esc(location.origin)}/login</div>`;
+  const g = (id) => document.getElementById(id);
+
+  const ad = g('addCs');
+  if (ad) ad.onclick = () => UI.modal({
+    title: 'Tambah anggota CS', body: form(null),
+    actions: [{ label: 'Batal' }, { label: 'Simpan', cls: 'btn-dark', onClick: (close, btn) => UI.run(btn, async () => {
+      await UI.api('POST', '/ajax/team', { name: g('tName').value, email: g('tEmail').value, password: g('tPass').value });
+      close(); UI.toast('Anggota CS ditambahkan'); setTimeout(() => location.reload(), 500);
+    }) }],
+  });
+
+  document.addEventListener('click', async (e) => {
+    const tr = e.target.closest('tr[data-id]');
+    if (!tr) return;
+    const m = { id: tr.dataset.id, name: tr.dataset.name, status: tr.dataset.status };
+    if (e.target.closest('[data-edit]')) {
+      UI.modal({
+        title: 'Ubah anggota CS', body: form(m),
+        actions: [{ label: 'Batal' }, { label: 'Simpan', cls: 'btn-dark', onClick: (close, btn) => UI.run(btn, async () => {
+          const body = { name: g('tName').value, status: g('tActive').checked ? 'active' : 'suspended' };
+          if (g('tPass').value) body.password = g('tPass').value;
+          await UI.api('PATCH', '/ajax/team/' + m.id, body);
+          close(); UI.toast('Perubahan disimpan'); setTimeout(() => location.reload(), 500);
+        }) }],
+      });
+    }
+    if (e.target.closest('[data-del]')) {
+      if (!(await UI.confirm({ title: 'Hapus anggota CS', text: `Hapus akun CS "${m.name}"? Percakapan yang sedang ia tangani akan kembali tanpa penanggung jawab.`, ok: 'Hapus', danger: true }))) return;
+      try { await UI.api('DELETE', '/ajax/team/' + m.id); UI.toast('Anggota CS dihapus'); setTimeout(() => location.reload(), 500); } catch (er) { UI.toast(er.message, 'err'); }
+    }
+  });
+})();
+</script>
+<%- include('_bottom') %>

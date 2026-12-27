@@ -1,0 +1,226 @@
+<%- include('_top') %>
+<% if (section === 'providers') { %>
+<div class="card">
+  <div class="card-head"><h2>AI Provider</h2><button class="btn btn-dark btn-sm" id="newProv"><i data-lucide="plus"></i>Tambah provider</button></div>
+  <div class="muted small" style="margin-bottom:14px">Isi API key penyedia AI satu kali di sini. Model-modelnya ditambahkan di menu <a href="/ai/models"><b>Konfigurasi AI</b></a> dan otomatis memakai key ini, jadi tidak perlu mengisi key lagi untuk tiap model. API key disimpan terenkripsi dan tidak pernah ditampilkan utuh.</div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Nama</th><th>Jenis</th><th>API key</th><th>Model</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    <% aiProviders.forEach(function (p) { %>
+      <tr data-prov-id="<%= p.id %>">
+        <td><b><%= p.name %></b><% if (p.base_url) { %><div class="small muted mono"><%= p.base_url %></div><% } %></td>
+        <td><%= (aiKinds[p.kind] || {}).label || p.kind %></td>
+        <td class="mono">••••<%= p.key_hint %></td>
+        <td><%= p.n_models %> model</td>
+        <td><span class="badge <%= p.is_active ? 'b-green' : 'b-gray' %>"><%= p.is_active ? 'Aktif' : 'Nonaktif' %></span></td>
+        <td><div class="row" style="flex-wrap:nowrap"><button class="btn btn-light btn-sm" data-edit-prov>Ubah</button><button class="btn btn-danger btn-sm" data-del-prov>Hapus</button></div></td>
+      </tr>
+    <% }) %>
+    <% if (!aiProviders.length) { %><tr><td colspan="6" class="muted">Belum ada AI Provider. Klik "Tambah provider" untuk memasukkan API key pertama.</td></tr><% } %>
+    </tbody>
+  </table></div>
+</div>
+<script>
+(function () {
+  const provs = <%- JSON.stringify(aiProviders).replace(/</g, '\\u003c') %>;
+  const kinds = <%- JSON.stringify(aiKinds).replace(/</g, '\\u003c') %>;
+  const esc = UI.esc; const g = (i) => document.getElementById(i);
+  function provModal(p) {
+    const n = !p; p = p || { kind: 'openai', name: '', base_url: '', is_active: 1 };
+    const opts = Object.keys(kinds).map((k) => `<option value="${k}" ${p.kind === k ? 'selected' : ''}>${esc(kinds[k].label)}</option>`).join('');
+    const m = UI.modal({
+      title: n ? 'Tambah AI Provider' : 'Ubah AI Provider',
+      body: `<div class="field"><label>Jenis penyedia</label><select class="input" id="vKind" ${n ? '' : 'disabled'}>${opts}</select><div class="hint" id="vDoc"></div></div>
+        <div class="field"><label>Nama (bebas)</label><input class="input" id="vName" placeholder="mis. OpenAI utama" maxlength="80" value="${esc(p.name)}"></div>
+        <div class="field" id="vBaseWrap"><label>Base URL</label><input class="input mono" id="vBase" maxlength="200" value="${esc(p.base_url || '')}" placeholder="https://openrouter.ai/api/v1"><div class="hint">Alamat API yang kompatibel OpenAI, tanpa /chat/completions.</div></div>
+        <div class="field"><label>API key</label><input class="input mono" id="vKey" type="password" autocomplete="off" placeholder="${n ? 'Tempel API key' : 'Kosongkan bila tidak diganti (••••' + esc(p.key_hint) + ')'}"></div>
+        <label class="check"><span class="switch"><input type="checkbox" id="vAct" ${p.is_active ? 'checked' : ''}><span></span></span>Aktif</label>`,
+      actions: [{ label: 'Batal' }, { label: 'Simpan', cls: 'btn-dark', onClick: (close, b) => UI.run(b, async () => {
+        const body = { kind: g('vKind').value, name: g('vName').value, base_url: g('vBase').value, api_key: g('vKey').value, is_active: g('vAct').checked };
+        await UI.api(n ? 'POST' : 'PATCH', n ? '/ajax/ai/providers' : '/ajax/ai/providers/' + p.id, body);
+        close(); location.reload();
+      }) }],
+    });
+    const sync = () => {
+      const k = g('vKind').value;
+      g('vBaseWrap').style.display = k === 'compat' ? '' : 'none';
+      const d = kinds[k].doc; g('vDoc').innerHTML = d ? `Buat API key di <a href="${d}" target="_blank" rel="noopener">${d.replace('https://', '')}</a>` : '';
+    };
+    g('vKind').onchange = sync; sync();
+  }
+  g('newProv').onclick = () => provModal(null);
+  document.addEventListener('click', async (e) => {
+    let t;
+    if ((t = e.target.closest('[data-edit-prov]'))) return provModal(provs.find((x) => x.id === t.closest('tr').dataset.provId));
+    if ((t = e.target.closest('[data-del-prov]'))) {
+      const p = provs.find((x) => x.id === t.closest('tr').dataset.provId);
+      if (!(await UI.confirm({ title: 'Hapus AI Provider', text: `Provider "${p.name}" beserta ${p.n_models} modelnya akan dihapus.`, ok: 'Hapus', danger: true }))) return;
+      return UI.run(t, async () => { await UI.api('DELETE', '/ajax/ai/providers/' + p.id); location.reload(); });
+    }
+  });
+})();
+</script>
+<% } %>
+
+<!-- ===== Konfigurasi AI ===== -->
+<% if (section === 'models') { %>
+<div class="card">
+  <div class="card-head"><h2>Model &amp; urutan</h2><button class="btn btn-dark btn-sm" id="newModel"><i data-lucide="plus"></i>Tambah model</button></div>
+  <div class="muted small" style="margin-bottom:14px">Model paling atas dipakai lebih dulu. Bila gagal (limit, key bermasalah, timeout), sistem otomatis mencoba model di bawahnya. Dipakai untuk Chat AI pembuat alur dan semua bot yang tidak punya model sendiri.</div>
+  <% if (!assistReady) { %><div class="alert info" style="margin-bottom:12px"><i data-lucide="info"></i><div>Belum ada model aktif, jadi Chat AI dan balasan AI bot belum bisa dipakai.</div></div><% } %>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th style="width:84px">Urutan</th><th>Model</th><th>Provider</th><th>Status</th><th>Aktif</th><th></th></tr></thead>
+    <tbody id="mBody">
+    <% aiModels.forEach(function (m, i) { %>
+      <tr data-model-id="<%= m.id %>">
+        <td><div class="row" style="flex-wrap:nowrap;gap:4px"><b><%= i + 1 %></b><button class="btn btn-light btn-sm" data-up title="Naik"><i data-lucide="arrow-up"></i></button><button class="btn btn-light btn-sm" data-down title="Turun"><i data-lucide="arrow-down"></i></button></div></td>
+        <td><b><%= m.label || m.model %></b><% if (m.label) { %><div class="small muted mono"><%= m.model %></div><% } %></td>
+        <td><%= m.provider_name %><% if (!m.provider_active) { %> <span class="badge b-gray">provider nonaktif</span><% } %></td>
+        <td><% if (m.last_status === 'ok') { %><span class="badge b-green">OK</span><% if (m.last_ms != null) { %> <span class="small muted"><%= (m.last_ms / 1000).toFixed(1) %> dtk</span><% } %><% } else if (m.last_status === 'error') { %><span class="badge b-red" title="<%= m.last_error %>">Gagal</span><% if (m.last_ms != null) { %> <span class="small muted"><%= (m.last_ms / 1000).toFixed(1) %> dtk</span><% } %><div class="small muted" style="max-width:240px"><%= m.last_error %></div><% } else { %><span class="badge b-gray">Belum dipakai</span><% } %></td>
+        <td><label class="check"><span class="switch"><input type="checkbox" data-m-en <%= m.is_enabled ? 'checked' : '' %>><span></span></span></label></td>
+        <td><div class="row" style="flex-wrap:nowrap"><button class="btn btn-light btn-sm" data-test-m>Tes</button><button class="btn btn-light btn-sm" data-edit-m>Ubah</button><button class="btn btn-danger btn-sm" data-del-m>Hapus</button></div></td>
+      </tr>
+    <% }) %>
+    <% if (!aiModels.length) { %><tr><td colspan="6" class="muted">Belum ada model. Tambahkan dulu API key di <a href="/ai/providers">AI Provider</a>, lalu klik "Tambah model".</td></tr><% } %>
+    </tbody>
+  </table></div>
+</div>
+<script>
+(function () {
+  const provs = <%- JSON.stringify(aiProviders).replace(/</g, '\\u003c') %>;
+  const models = <%- JSON.stringify(aiModels).replace(/</g, '\\u003c') %>;
+  const kinds = <%- JSON.stringify(aiKinds).replace(/</g, '\\u003c') %>;
+  const esc = UI.esc; const g = (i) => document.getElementById(i);
+  let modalPicked = () => [];
+  function modelModal(m) {
+    const n = !m;
+    if (n && !provs.length) { UI.modal({ title: 'Belum ada AI Provider', body: '<p style="margin:0">Tambahkan API key dulu di menu <a href="/ai/providers"><b>AI Provider</b></a>.</p>', actions: [{ label: 'Tutup', cls: 'btn-dark' }] }); return; }
+    const po = provs.map((p) => `<option value="${p.id}" data-kind="${p.kind}">${esc(p.name)} (${esc(kinds[p.kind].label)})</option>`).join('');
+    UI.modal({
+      title: n ? 'Tambah model' : 'Ubah model',
+      body: n
+        ? `<div class="field"><label>AI Provider</label><select class="input" id="mProv">${po}</select><div class="hint">API key diambil dari provider ini, tidak perlu diisi lagi.</div></div>
+           <div class="field"><div class="row between" style="margin-bottom:4px"><label style="margin:0">Daftar model dari provider</label><button type="button" class="btn btn-light btn-sm" id="mFetch"><i data-lucide="refresh-cw"></i>Ambil ulang</button></div>
+             <input class="input" id="mFilter" placeholder="Cari model..." style="margin-bottom:6px">
+             <div id="mList" style="max-height:230px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:6px"><div class="muted small" style="padding:8px">Mengambil daftar model…</div></div>
+             <div class="hint" id="mPicked">Centang model yang ingin dipakai.</div></div>
+           <div class="field"><label>Atau ketik manual</label><textarea class="input mono" id="mNames" rows="2" placeholder="nama-model, nama-model-lain"></textarea><div class="hint">Boleh lebih dari satu: pisahkan dengan baris baru atau koma.</div><div id="mSug" class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"></div></div>
+           <div class="field"><label>Label (opsional, bila hanya satu model)</label><input class="input" id="mLabel" maxlength="80"></div>`
+        : `<div class="field"><label>Nama model</label><input class="input mono" id="mName" maxlength="100" value="${esc(m.model)}"></div>
+           <div class="field"><label>Label (opsional)</label><input class="input" id="mLabel" maxlength="80" value="${esc(m.label || '')}"></div>`,
+      actions: [{ label: 'Batal' }, { label: 'Simpan', cls: 'btn-dark', onClick: (close, b) => UI.run(b, async () => {
+        if (n) { const r = await UI.api('POST', '/ajax/ai/models', { provider_id: g('mProv').value, models: [...modalPicked(), g('mNames').value].join('\n'), label: g('mLabel').value }); UI.toast(r.added + ' model ditambahkan'); }
+        else await UI.api('PATCH', '/ajax/ai/models/' + m.id, { model: g('mName').value, label: g('mLabel').value });
+        close(); location.reload();
+      }) }],
+    });
+    if (n) {
+      const picked = new Set();
+      let all = [], have = new Set();
+      const paint = () => {
+        const f = g('mFilter').value.trim().toLowerCase();
+        const rows = all.filter((x) => !f || x.toLowerCase().includes(f));
+        g('mList').innerHTML = rows.length ? rows.map((x) => `<label class="check" style="display:flex;padding:5px 8px;margin:0;${have.has(x) ? 'opacity:.5' : ''}"><input type="checkbox" data-pick="${esc(x)}" ${picked.has(x) || have.has(x) ? 'checked' : ''} ${have.has(x) ? 'disabled' : ''}><span class="mono" style="margin-left:8px">${esc(x)}</span>${have.has(x) ? '<span class="small muted" style="margin-left:auto">sudah ada</span>' : ''}</label>`).join('') : '<div class="muted small" style="padding:8px">Tidak ada model yang cocok.</div>';
+        g('mList').querySelectorAll('[data-pick]').forEach((c) => c.onchange = () => { c.checked ? picked.add(c.dataset.pick) : picked.delete(c.dataset.pick); g('mPicked').textContent = picked.size ? picked.size + ' model dipilih' : 'Centang model yang ingin dipakai.'; });
+      };
+      const sug = () => {
+        const k = g('mProv').selectedOptions[0].dataset.kind;
+        g('mSug').innerHTML = (kinds[k].models || []).map((x) => `<button type="button" class="btn btn-light btn-sm" data-sug="${esc(x)}">${esc(x)}</button>`).join('');
+        g('mSug').querySelectorAll('[data-sug]').forEach((b) => b.onclick = () => { const t = g('mNames'); const lines = t.value.split(/[\n,]+/).map((v) => v.trim()).filter(Boolean); if (!lines.includes(b.dataset.sug)) lines.push(b.dataset.sug); t.value = lines.join('\n'); });
+      };
+      const load = async () => {
+        picked.clear(); g('mPicked').textContent = 'Centang model yang ingin dipakai.';
+        g('mList').innerHTML = '<div class="muted small" style="padding:8px">Mengambil daftar model…</div>';
+        try { const r = await UI.api('GET', '/ajax/ai/providers/' + g('mProv').value + '/models'); all = r.models; have = new Set(r.have); paint(); }
+        catch (e) { all = []; g('mList').innerHTML = `<div class="small" style="padding:8px;color:var(--red,#cf2f35)">${esc(e.message)}</div><div class="muted small" style="padding:0 8px 8px">Ketik nama model manual di bawah.</div>`; }
+      };
+      g('mProv').onchange = () => { sug(); load(); }; g('mFetch').onclick = load; g('mFilter').oninput = paint; sug(); load();
+      modalPicked = () => [...picked];
+    }
+  }
+  g('newModel').onclick = () => modelModal(null);
+  const saveOrder = () => UI.api('POST', '/ajax/ai/models-order', { ids: [...document.querySelectorAll('#mBody tr[data-model-id]')].map((tr) => tr.dataset.modelId) })
+    .then(() => document.querySelectorAll('#mBody tr[data-model-id]').forEach((tr, i) => { tr.querySelector('b').textContent = i + 1; }));
+  document.addEventListener('click', async (e) => {
+    let t;
+    if ((t = e.target.closest('[data-up],[data-down]'))) {
+      const tr = t.closest('tr');
+      if (t.hasAttribute('data-up') && tr.previousElementSibling && tr.previousElementSibling.dataset.modelId) tr.parentNode.insertBefore(tr, tr.previousElementSibling);
+      else if (t.hasAttribute('data-down') && tr.nextElementSibling) tr.parentNode.insertBefore(tr.nextElementSibling, tr);
+      else return;
+      return saveOrder().catch((er) => UI.toast(er.message, 'err'));
+    }
+    if ((t = e.target.closest('[data-test-m]'))) {
+      if (t.disabled) return;
+      const t0 = Date.now(); const label = t.innerHTML; t.disabled = true;
+      const tick = setInterval(() => { t.textContent = ((Date.now() - t0) / 1000).toFixed(1) + ' dtk'; }, 100);
+      try { const r = await UI.api('POST', '/ajax/ai/models/' + t.closest('tr').dataset.modelId + '/test'); UI.toast('Berhasil dalam ' + (r.ms / 1000).toFixed(1) + ' dtk: ' + r.reply); }
+      catch (er) { UI.toast(er.message, 'err'); }
+      clearInterval(tick); t.innerHTML = label; t.disabled = false;
+      setTimeout(() => location.reload(), 1500);
+      return;
+    }
+    if ((t = e.target.closest('[data-edit-m]'))) return modelModal(models.find((x) => x.id === t.closest('tr').dataset.modelId));
+    if ((t = e.target.closest('[data-del-m]'))) {
+      if (!(await UI.confirm({ title: 'Hapus model', text: 'Model ini tidak akan dipakai lagi. Provider dan API key tetap tersimpan.', ok: 'Hapus', danger: true }))) return;
+      return UI.run(t, async () => { await UI.api('DELETE', '/ajax/ai/models/' + t.closest('tr').dataset.modelId); location.reload(); });
+    }
+  });
+  document.addEventListener('change', (e) => {
+    const t = e.target.closest('[data-m-en]'); if (!t) return;
+    UI.api('PATCH', '/ajax/ai/models/' + t.closest('tr').dataset.modelId, { is_enabled: t.checked }).then(() => UI.toast(t.checked ? 'Model diaktifkan' : 'Model dinonaktifkan')).catch((er) => { t.checked = !t.checked; UI.toast(er.message, 'err'); });
+  });
+})();
+</script>
+<% } %>
+
+<!-- ===== Log AI ===== -->
+<% if (section === 'logs') { %>
+<div class="card">
+  <div class="card-head"><h2>Log AI</h2>
+    <div class="row" style="gap:6px">
+      <a class="btn btn-sm <%= logFilter === '' ? 'btn-dark' : 'btn-light' %>" href="/ai/logs">Semua</a>
+      <a class="btn btn-sm <%= logFilter === 'error' ? 'btn-dark' : 'btn-light' %>" href="/ai/logs?s=error">Gagal</a>
+      <a class="btn btn-sm <%= logFilter === 'ok' ? 'btn-dark' : 'btn-light' %>" href="/ai/logs?s=ok">Berhasil</a>
+    </div></div>
+  <% if (logSummary) { %>
+  <div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:14px">
+    <span class="badge b-gray">24 jam: <%= logSummary.total %> panggilan</span>
+    <span class="badge <%= Number(logSummary.failed) ? 'b-red' : 'b-green' %>"><%= logSummary.failed %> gagal</span>
+    <% if (Number(logSummary.provider_issue)) { %><span class="badge b-amber"><%= logSummary.provider_issue %> masalah langganan/kuota/key</span><% } %>
+    <span class="badge b-gray">rata-rata sukses <%= (Number(logSummary.avg_ms) / 1000).toFixed(1) %> dtk</span>
+  </div>
+  <% } %>
+  <div class="muted small" style="margin-bottom:12px">Penyebab kegagalan dari penyedia AI tercatat di sini. Log dihapus otomatis setelah 30 hari.</div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Waktu</th><th>Sumber</th><th>Bot</th><th>Provider / model</th><th>Status</th><th>Penyebab</th></tr></thead>
+    <tbody>
+    <% logs.forEach(function (l) { %>
+      <tr>
+        <td class="small" style="white-space:nowrap"><%= String(l.created_at).slice(0, 19) %></td>
+        <td><%= ({ test: 'Tes', bot: 'Balasan bot' })[l.source] || 'Chat AI' %></td>
+        <td class="small"><%= l.bot_name || '-' %></td>
+        <td><b><%= l.model || '-' %></b><div class="small muted"><%= l.provider_name || '' %></div></td>
+        <td><% if (l.status === 'ok') { %><span class="badge b-green">OK</span> <span class="small muted"><%= l.ms != null ? (l.ms / 1000).toFixed(1) + ' dtk' : '' %></span><% } else { %><span class="badge b-red">Gagal</span> <span class="small muted"><%= l.ms != null ? (l.ms / 1000).toFixed(1) + ' dtk' : '' %></span><% } %></td>
+        <td class="small" style="max-width:380px;word-break:break-word">
+          <% if (l.status === 'error') { %>
+            <b><%= ({ expired: 'Langganan habis', quota: 'Kuota/saldo habis', auth: 'API key bermasalah', rate: 'Terlalu banyak permintaan', timeout: 'Timeout', network: 'Gagal terhubung', invalid: 'Format jawaban salah', other: 'Lainnya' })[l.error_type] || l.error_type %></b><br><span class="muted"><%= l.message %></span>
+          <% } %>
+        </td>
+      </tr>
+    <% }) %>
+    <% if (!logs.length) { %><tr><td colspan="6" class="muted">Belum ada log.</td></tr><% } %>
+    </tbody>
+  </table></div>
+  <% const pages = Math.max(1, Math.ceil(logTotal / 50)); if (pages > 1) { %>
+  <div class="row between" style="margin-top:12px">
+    <span class="small muted">Halaman <%= logPage %> dari <%= pages %> (<%= logTotal %> log)</span>
+    <div class="row" style="gap:6px">
+      <% if (logPage > 1) { %><a class="btn btn-light btn-sm" href="/ai/logs?<%= logFilter ? 's=' + logFilter + '&' : '' %>p=<%= logPage - 1 %>">Sebelumnya</a><% } %>
+      <% if (logPage < pages) { %><a class="btn btn-light btn-sm" href="/ai/logs?<%= logFilter ? 's=' + logFilter + '&' : '' %>p=<%= logPage + 1 %>">Berikutnya</a><% } %>
+    </div>
+  </div>
+  <% } %>
+</div>
+<% } %>
+<%- include('_bottom') %>

@@ -1,0 +1,3 @@
+<% if (out.pages > 1) { const link = (n) => '?' + new URLSearchParams(Object.assign({}, f, { page: n })).toString(); %>
+<div class="row between" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line)"><span class="small muted"><%= out.page %> / <%= out.pages %></span><div class="row"><% if (out.page > 1) { %><a class="btn btn-light btn-sm" href="<%= link(out.page - 1) %>">Sebelumnya</a><% } %><% if (out.page < out.pages) { %><a class="btn btn-light btn-sm" href="<%= link(out.page + 1) %>">Berikutnya</a><% } %></div></div>
+<% } %>

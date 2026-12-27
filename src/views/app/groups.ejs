@@ -1,0 +1,165 @@
+<%- include('_top') %>
+<% if (!devices.length) { %>
+<div class="card"><div class="empty"><div class="ic"><i data-lucide="smartphone"></i></div><b>Belum ada device</b><div class="small" style="margin-top:4px">Tambahkan dan hubungkan device lebih dulu di menu Device.</div></div></div>
+<% } else { %>
+<div class="card" style="margin-bottom:16px">
+  <div class="row" style="gap:10px;flex-wrap:wrap">
+    <select class="input" id="devSel" style="max-width:260px">
+      <% devices.forEach(function (d) { %><option value="<%= d.id %>" <%= d.id === devId ? 'selected' : '' %>><%= d.name %><%= d.phone_number ? ' · ' + d.phone_number : '' %><%= d.status !== 'connected' ? ' (belum terhubung)' : '' %></option><% }) %>
+    </select>
+    <div class="tabs-pill" id="gTabs"><button class="on" data-t="groups">Grup</button><button data-t="communities">Community</button></div>
+    <input class="input" id="gSearch" placeholder="Cari nama grup…" style="max-width:240px;flex:1">
+    <span style="flex:1"></span>
+    <button class="btn btn-light" id="btnJoin"><i data-lucide="link"></i><span>Gabung via link</span></button>
+    <button class="btn btn-dark" id="btnNew"><i data-lucide="plus"></i><span>Buat grup</span></button>
+  </div>
+</div>
+<div class="card" id="gBox"><div class="empty" style="padding:28px"><span class="small muted">Memuat…</span></div></div>
+<% } %>
+
+<style>
+  .tabs-pill { display: inline-flex; background: #eef4f1; border-radius: 99px; padding: 3px; }
+  .tabs-pill button { border: 0; background: none; padding: 6px 14px; border-radius: 99px; cursor: pointer; font-weight: 600; font-size: 13px; color: var(--ink-2); }
+  .tabs-pill button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .g-row { display: flex; align-items: center; gap: 12px; padding: 12px 6px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .g-row:last-child { border-bottom: 0; }
+  .g-row:hover { background: #f7fbf9; }
+  .g-av { width: 40px; height: 40px; border-radius: 50%; background: var(--mint-2); color: #0b5d3b; display: grid; place-items: center; flex: none; font-weight: 700; }
+  .g-row .nm { font-weight: 600; }
+  .p-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .p-row:last-child { border-bottom: 0; }
+  .p-row .who { flex: 1; min-width: 0; }
+  .g-sec { margin: 18px 0 8px; font-weight: 700; font-size: 13px; color: var(--ink-2); text-transform: uppercase; letter-spacing: .04em; }
+  .g-sw { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
+  .g-plist { max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; padding: 4px 12px; }
+</style>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  let tab = 'groups', rows = [];
+  const dev = () => $('devSel') ? $('devSel').value : '';
+  const call = (op, data) => UI.api('POST', '/ajax/groups/' + op, Object.assign({ device_id: dev() }, data || {})).then((r) => r.data);
+  const esc = UI.esc;
+  const initial = (s) => (String(s || '?').trim()[0] || '?').toUpperCase();
+
+  async function load(fresh) {
+    $('gBox').innerHTML = '<div class="empty" style="padding:28px"><span class="small muted">Memuat…</span></div>';
+    try { rows = await call(tab === 'groups' ? 'list' : 'communities', { fresh: !!fresh }); render(); }
+    catch (e) { $('gBox').innerHTML = '<div class="empty" style="padding:28px"><b>Tidak bisa memuat</b><div class="small" style="margin-top:4px">' + esc(e.message) + '</div></div>'; }
+  }
+  function render() {
+    const term = $('gSearch').value.trim().toLowerCase();
+    const list = rows.filter((g) => !term || g.subject.toLowerCase().includes(term));
+    $('btnNew').querySelector('span').textContent = tab === 'groups' ? 'Buat grup' : 'Buat community';
+    if (!list.length) { $('gBox').innerHTML = '<div class="empty" style="padding:28px"><div class="ic"><i data-lucide="users"></i></div><b>' + (rows.length ? 'Tidak ada hasil' : (tab === 'groups' ? 'Belum ada grup' : 'Belum ada community')) + '</b></div>'; UI.icons(); return; }
+    $('gBox').innerHTML = list.map((g) => '<div class="g-row" data-id="' + esc(g.id) + '"><div class="g-av">' + esc(initial(g.subject)) + '</div><div style="flex:1;min-width:0"><div class="nm clip">' + esc(g.subject || '(tanpa nama)') + '</div><div class="small muted">' + g.size + ' anggota' + (g.is_community_announcement ? ' · Pengumuman' : '') + (g.community_id ? ' · di community' : '') + '</div></div><i data-lucide="chevron-right" style="width:18px;color:var(--ink-3)"></i></div>').join('');
+    UI.icons();
+  }
+  $('gBox').addEventListener('click', (e) => { const r = e.target.closest('.g-row'); if (r) openGroup(r.dataset.id); });
+  $('gSearch').addEventListener('input', render);
+  $('devSel').addEventListener('change', () => { history.replaceState(null, '', '/groups?device=' + dev()); load(); });
+  document.querySelectorAll('#gTabs button').forEach((b) => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll('#gTabs button').forEach((x) => x.classList.toggle('on', x === b)); load(); });
+
+  const numbersOf = (t) => String(t || '').split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
+
+  // ----- buat -----
+  $('btnNew').onclick = () => {
+    const isG = tab === 'groups';
+    const m = UI.modal({
+      title: isG ? 'Buat grup baru' : 'Buat community baru',
+      body: '<div class="field"><label>Nama</label><input class="input" id="nName" maxlength="100"></div>' +
+        '<div class="field"><label>Deskripsi (opsional)</label><textarea class="input" id="nDesc" maxlength="2048"></textarea></div>' +
+        (isG ? '<div class="field"><label>Anggota awal</label><textarea class="input" id="nParts" placeholder="Satu nomor per baris, mis. 6281234567890"></textarea><div class="hint">Minimal 1 nomor. Nomor yang memblokir pengaturan privasi undangan grup tidak bisa ditambahkan langsung.</div></div>' : ''),
+      actions: [{ label: 'Batal' }, { label: 'Buat', cls: 'btn-dark', onClick: (close, btn) => UI.run(btn, async () => {
+        const body = { subject: $('nName').value, description: $('nDesc').value };
+        if (isG) body.participants = numbersOf($('nParts').value);
+        const g = await call(isG ? 'create' : 'community_create', body);
+        close(); UI.toast(isG ? 'Grup dibuat' : 'Community dibuat'); await load(true);
+        if (isG && g && g.id) openGroup(g.id);
+      }) }],
+    });
+    setTimeout(() => $('nName').focus(), 50);
+  };
+  $('btnJoin').onclick = () => {
+    UI.modal({
+      title: 'Gabung lewat link undangan',
+      body: '<div class="field"><label>Link atau kode undangan</label><input class="input" id="jCode" placeholder="https://chat.whatsapp.com/…"></div>',
+      actions: [{ label: 'Batal' }, { label: 'Gabung', cls: 'btn-dark', onClick: (close, btn) => UI.run(btn, async () => {
+        await call(tab === 'groups' ? 'join' : 'community_join', { code: $('jCode').value });
+        close(); UI.toast('Berhasil bergabung'); load(true);
+      }) }],
+    });
+  };
+
+  // ----- kelola -----
+  const ROLE = { superadmin: 'Pembuat', admin: 'Admin', member: '' };
+  async function openGroup(id) {
+    const isC = tab === 'communities';
+    const m = UI.modal({ title: 'Memuat…', body: '<div class="small muted" style="padding:20px">Memuat data…</div>', wide: true });
+    let g;
+    try { g = await call(isC ? 'community' : 'get', { id }); } catch (e) { m.close(); return UI.toast(e.message, 'err'); }
+    paint(m, g, isC);
+  }
+  function paint(m, g, isC) {
+    const body = m.el.querySelector('.modal-body');
+    m.el.querySelector('.modal-head h3').textContent = g.subject || 'Grup';
+    const sw = (k, label, hint, on) => '<div class="g-sw"><div><b>' + label + '</b>' + (hint ? '<div class="small muted">' + hint + '</div>' : '') + '</div><label class="switch"><input type="checkbox" data-set="' + k + '" ' + (on ? 'checked' : '') + '><span></span></label></div>';
+    let h = '<div class="field"><label>Nama</label><div class="row" style="flex-wrap:nowrap"><input class="input" id="gName" maxlength="100" value="' + esc(g.subject) + '"><button class="btn btn-light" id="gNameSave">Simpan</button></div></div>' +
+      '<div class="field"><label>Deskripsi</label><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><textarea class="input" id="gDesc" maxlength="2048">' + esc(g.description) + '</textarea><button class="btn btn-light" id="gDescSave">Simpan</button></div></div>';
+    if (!isC) {
+      h += '<div class="g-sec">Pengaturan</div>' +
+        sw('only_admins_send', 'Hanya admin yang boleh kirim pesan', '', g.only_admins_send) +
+        sw('only_admins_edit', 'Hanya admin yang boleh ubah info grup', '', g.only_admins_edit) +
+        (g.members_can_add === null ? '' : sw('members_can_add', 'Anggota boleh menambah peserta', '', g.members_can_add)) +
+        sw('join_approval', 'Persetujuan admin untuk bergabung', 'Pendaftar lewat link harus disetujui admin', g.join_approval);
+    }
+    h += '<div class="g-sec">Link undangan</div><div class="row" style="flex-wrap:nowrap"><input class="input" id="gLink" readonly placeholder="Hanya admin yang bisa melihat link"><button class="btn btn-light" id="gLinkGet">Ambil</button><button class="btn btn-light" id="gLinkCopy" title="Salin"><i data-lucide="copy"></i></button><button class="btn btn-light" id="gLinkRev">Reset</button></div>';
+    if (isC && g.linked_groups) {
+      h += '<div class="g-sec">Grup dalam community (' + g.linked_groups.length + ')</div><div class="g-plist">' + (g.linked_groups.map((x) => '<div class="p-row"><div class="who"><b>' + esc(x.subject) + '</b><div class="small muted">' + (x.size ?? '?') + ' anggota</div></div>' + (x.id === g.id ? '' : '<button class="btn btn-light btn-sm" data-unlink="' + esc(x.id) + '">Lepas</button>') + '</div>').join('') || '<div class="small muted" style="padding:10px 0">Belum ada grup.</div>') + '</div>' +
+        '<div class="row" style="margin-top:8px"><input class="input" id="lkId" placeholder="ID grup (…@g.us) untuk ditautkan" style="flex:1"><button class="btn btn-light" id="lkAdd">Tautkan grup</button><button class="btn btn-light" id="lkNew">Buat grup baru</button></div>';
+    }
+    h += '<div class="g-sec">Peserta (' + (g.participants || []).length + ')</div><div class="g-plist">' +
+      (g.participants || []).map((p) => '<div class="p-row"><div class="who"><b>' + esc(p.phone || p.id.split('@')[0]) + '</b>' + (ROLE[p.role] ? ' <span class="badge b-green">' + ROLE[p.role] + '</span>' : '') + '</div>' +
+        (p.role === 'superadmin' ? '' : '<button class="btn btn-light btn-sm" data-p="' + (p.role === 'admin' ? 'demote' : 'promote') + '" data-j="' + esc(p.phone || p.id) + '">' + (p.role === 'admin' ? 'Cabut admin' : 'Jadikan admin') + '</button><button class="btn btn-danger btn-sm" data-p="remove" data-j="' + esc(p.phone || p.id) + '">Keluarkan</button>') + '</div>').join('') + '</div>' +
+      '<div class="field" style="margin-top:10px"><label>Tambah peserta</label><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><textarea class="input" id="gAdd" placeholder="Satu nomor per baris"></textarea><button class="btn btn-dark" id="gAddBtn">Tambah</button></div></div>';
+    if (!isC) h += '<div class="g-sec">Permintaan bergabung</div><div id="gReq" class="g-plist"><button class="btn btn-light btn-sm" id="gReqLoad" style="margin:8px 0">Muat permintaan</button></div>';
+    h += '<div class="row" style="margin-top:18px"><button class="btn btn-danger" id="gLeave"><i data-lucide="log-out"></i><span>Keluar dari ' + (isC ? 'community' : 'grup') + '</span></button></div>';
+    body.innerHTML = h;
+    UI.icons();
+    const reload = async () => { try { paint(m, await call(isC ? 'community' : 'get', { id: g.id }), isC); } catch (e) { UI.toast(e.message, 'err'); } };
+    const upOp = isC ? 'community_update' : 'update';
+    $('gNameSave').onclick = (e) => UI.run(e.currentTarget, async () => { await call(upOp, { id: g.id, subject: $('gName').value }); UI.toast('Nama disimpan'); load(true); });
+    $('gDescSave').onclick = (e) => UI.run(e.currentTarget, async () => { await call(upOp, { id: g.id, description: $('gDesc').value }); UI.toast('Deskripsi disimpan'); });
+    body.querySelectorAll('[data-set]').forEach((i) => { i.onchange = async () => { try { await call('update', { id: g.id, [i.dataset.set]: i.checked }); UI.toast('Pengaturan disimpan'); } catch (e) { i.checked = !i.checked; UI.toast(e.message, 'err'); } }; });
+    $('gLinkGet').onclick = (e) => UI.run(e.currentTarget, async () => { $('gLink').value = (await call('invite', { id: g.id })).link; });
+    $('gLinkRev').onclick = async (e) => { if (!(await UI.confirm({ title: 'Reset link undangan', text: 'Link lama tidak berlaku lagi. Lanjutkan?', ok: 'Reset' }))) return; UI.run(e.currentTarget, async () => { $('gLink').value = (await call('invite', { id: g.id, revoke: true })).link; UI.toast('Link baru dibuat'); }); };
+    $('gLinkCopy').onclick = () => { if ($('gLink').value) UI.copy($('gLink').value); };
+    const partAct = async (action, list) => {
+      const r = await call(isC ? 'community_participants' : 'participants', { id: g.id, action, participants: list });
+      const bad = (r || []).filter((x) => !x.ok);
+      if (bad.length) UI.toast(bad.map((x) => (x.phone || '') + ': ' + (x.reason || 'gagal')).join('; '), 'err'); else UI.toast('Berhasil');
+      await reload(); load(true);
+    };
+    body.querySelectorAll('[data-p]').forEach((b) => { b.onclick = async () => {
+      if (b.dataset.p === 'remove' && !(await UI.confirm({ title: 'Keluarkan peserta', text: 'Keluarkan ' + b.dataset.j + ' dari ' + (isC ? 'community' : 'grup') + '?', ok: 'Keluarkan', danger: true }))) return;
+      UI.run(b, () => partAct(b.dataset.p, [b.dataset.j]));
+    }; });
+    $('gAddBtn').onclick = (e) => UI.run(e.currentTarget, async () => { const l = numbersOf($('gAdd').value); if (!l.length) throw new Error('Isi minimal satu nomor'); await partAct('add', l); });
+    $('gLeave').onclick = async () => { if (!(await UI.confirm({ title: 'Keluar', text: 'Keluar dari "' + g.subject + '"?', ok: 'Keluar', danger: true }))) return; try { await call(isC ? 'community_leave' : 'leave', { id: g.id }); m.close(); UI.toast('Anda sudah keluar'); load(true); } catch (e) { UI.toast(e.message, 'err'); } };
+    if (isC) {
+      body.querySelectorAll('[data-unlink]').forEach((b) => { b.onclick = () => UI.run(b, async () => { await call('community_link', { id: g.id, group_id: b.dataset.unlink, unlink: true }); UI.toast('Grup dilepas'); await reload(); }); });
+      $('lkAdd').onclick = (e) => UI.run(e.currentTarget, async () => { await call('community_link', { id: g.id, group_id: $('lkId').value.trim() }); UI.toast('Grup ditautkan'); await reload(); });
+      $('lkNew').onclick = () => {
+        const m2 = UI.modal({ title: 'Buat grup di community', body: '<div class="field"><label>Nama grup</label><input class="input" id="cgName" maxlength="100"></div><div class="field"><label>Anggota (opsional)</label><textarea class="input" id="cgParts" placeholder="Satu nomor per baris"></textarea></div>', actions: [{ label: 'Batal' }, { label: 'Buat', cls: 'btn-dark', onClick: (close, btn) => UI.run(btn, async () => { await call('community_group', { id: g.id, subject: $('cgName').value, participants: numbersOf($('cgParts').value) }); close(); UI.toast('Grup dibuat'); await reload(); }) }] });
+      };
+    } else {
+      $('gReqLoad').onclick = (e) => UI.run(e.currentTarget, async () => {
+        const list = await call('requests', { id: g.id });
+        $('gReq').innerHTML = list.length ? list.map((x) => '<div class="p-row"><div class="who"><b>' + esc(x.phone || x.id.split('@')[0]) + '</b></div><button class="btn btn-dark btn-sm" data-rq="approve" data-j="' + esc(x.id) + '">Setujui</button><button class="btn btn-light btn-sm" data-rq="reject" data-j="' + esc(x.id) + '">Tolak</button></div>').join('') : '<div class="small muted" style="padding:10px 0">Tidak ada permintaan.</div>';
+        $('gReq').querySelectorAll('[data-rq]').forEach((b) => { b.onclick = () => UI.run(b, async () => { await call('requests', { id: g.id, action: b.dataset.rq, participants: [b.dataset.j] }); b.closest('.p-row').remove(); UI.toast('Selesai'); }); });
+      });
+    }
+  }
+  <% if (devices.length) { %>load();<% } %>
+</script>
+<%- include('_bottom') %>

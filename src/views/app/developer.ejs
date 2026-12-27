@@ -1,0 +1,117 @@
+<%- include('_top') %>
+<% const base = cfg.APP_URL + '/api/v1'; %>
+<div class="grid g-2">
+  <div class="card">
+    <div class="card-head"><h2>API key</h2><button class="btn btn-dark btn-sm" id="newKey"><i data-lucide="key-round"></i>Buat key</button></div>
+    <% if (!keys.length) { %><div class="empty" style="padding:24px"><div class="ic"><i data-lucide="key-round"></i></div>Belum ada API key.</div><% } %>
+    <div class="stack" style="gap:10px">
+      <% keys.forEach(function (k) { %>
+        <div class="row between" style="padding:12px 14px;background:#f6faf8;border-radius:14px" data-key="<%= k.id %>">
+          <div><b><%= k.name %></b><div class="small muted mono"><%= k.key_prefix %>••••••••</div></div>
+          <div class="row">
+            <span class="small muted"><%= k.last_used_at ? 'Dipakai ' + String(k.last_used_at).slice(0, 16) : 'Belum dipakai' %></span>
+            <button class="btn btn-light btn-icon" data-revoke title="Cabut"><i data-lucide="trash-2"></i></button>
+          </div>
+        </div>
+      <% }) %>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Webhook</h2><button class="btn btn-dark btn-sm" id="newHook"><i data-lucide="webhook"></i>Tambah webhook</button></div>
+    <% if (!hooks.length) { %><div class="empty" style="padding:24px"><div class="ic"><i data-lucide="webhook"></i></div>Belum ada webhook.</div><% } %>
+    <div class="stack" style="gap:10px">
+      <% hooks.forEach(function (h) { %>
+        <div style="padding:12px 14px;background:#f6faf8;border-radius:14px" data-hook="<%= h.id %>">
+          <div class="row between">
+            <div style="min-width:0;flex:1"><b class="clip" style="display:block"><%= h.url %></b>
+              <div class="small muted"><%= h.device_name %> ·
+                <%= [h.on_message_in && 'pesan masuk', h.on_message_status && 'status', h.on_connection && 'koneksi'].filter(Boolean).join(', ') %>
+                <% if (h.last_status !== null && h.last_status !== undefined) { %> · terakhir HTTP <%= h.last_status %><% } %>
+              </div>
+            </div>
+            <div class="row">
+              <button class="btn btn-light btn-sm" data-test>Tes</button>
+              <button class="btn btn-light btn-icon" data-hdel title="Hapus"><i data-lucide="trash-2"></i></button>
+            </div>
+          </div>
+        </div>
+      <% }) %>
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:18px">
+  <div class="card-head">
+    <h2>Dokumentasi API</h2>
+    <span class="badge plain b-gray mono"><%= base %></span>
+  </div>
+  <p class="muted" style="margin-top:0">Panduan lengkap: autentikasi, kirim teks/gambar/dokumen/tombol/list, status centang dibaca, pesan masuk, webhook, dan contoh kode cURL, Node.js, PHP, serta Python.</p>
+  <div class="row" style="gap:10px;flex-wrap:wrap">
+    <a class="btn btn-dark" href="/docs" target="_blank" rel="noopener"><i data-lucide="book-open"></i>Buka dokumentasi lengkap</a>
+    <a class="btn btn-light" href="/docs#mulai-cepat" target="_blank" rel="noopener">Mulai cepat</a>
+    <a class="btn btn-light" href="/docs#webhook" target="_blank" rel="noopener">Webhook</a>
+  </div>
+</div>
+
+<script>
+(function () {
+  const devices = <%- JSON.stringify(devices).replace(/</g, '\\u003c') %>;
+
+  const showSecret = (title, label, value, note) => UI.modal({
+    title,
+    body: `<p class="muted" style="margin-top:0">${note}</p><div class="small" style="margin-bottom:6px">${label}</div>
+      <div class="copy-box"><span class="mono" style="flex:1">${UI.esc(value)}</span><button class="btn btn-dark btn-sm" id="cp">Salin</button></div>`,
+    actions: [{ label: 'Selesai', cls: 'btn-dark', onClick: (close) => { close(); location.reload(); } }],
+    onClose: () => location.reload(),
+  }).el.querySelector('#cp').onclick = () => UI.copy(value);
+
+  document.getElementById('newKey').onclick = () => {
+    UI.modal({
+      title: 'Buat API key',
+      body: '<div class="field"><label>Nama key</label><input class="input" id="kName" placeholder="Server toko"></div>',
+      actions: [{ label: 'Batal' }, { label: 'Buat', cls: 'btn-dark', onClick: (close, btn) => UI.run(btn, async () => {
+        const r = await UI.api('POST', '/ajax/api-keys', { name: document.getElementById('kName').value });
+        close();
+        showSecret('API key dibuat', 'API key', r.key, 'Simpan key ini sekarang. Demi keamanan, key tidak akan ditampilkan lagi.');
+      }) }],
+    });
+  };
+
+  document.getElementById('newHook').onclick = () => {
+    if (!devices.length) return UI.toast('Tambah device terlebih dahulu', 'err');
+    UI.modal({
+      title: 'Tambah webhook',
+      body: `<div class="field"><label>Device</label><select class="input" id="hDev">${devices.map((d) => `<option value="${d.id}">${UI.esc(d.name)}</option>`).join('')}</select></div>
+        <div class="field"><label>URL webhook</label><input class="input" id="hUrl" placeholder="https://server-anda.com/webhook"></div>
+        <label class="check" style="margin-bottom:10px"><span class="switch"><input type="checkbox" id="hIn" checked><span></span></span>Pesan masuk &amp; klik tombol</label>
+        <label class="check" style="margin-bottom:10px"><span class="switch"><input type="checkbox" id="hSt" checked><span></span></span>Status pesan (terkirim, diterima, dibaca)</label>
+        <label class="check"><span class="switch"><input type="checkbox" id="hCo"><span></span></span>Perubahan koneksi device</label>`,
+      actions: [{ label: 'Batal' }, { label: 'Simpan', cls: 'btn-dark', onClick: (close, btn) => UI.run(btn, async () => {
+        const g = (id) => document.getElementById(id);
+        const r = await UI.api('POST', '/ajax/webhooks', { device_id: g('hDev').value, url: g('hUrl').value, on_message_in: g('hIn').checked, on_message_status: g('hSt').checked, on_connection: g('hCo').checked });
+        close();
+        showSecret('Webhook ditambahkan', 'Secret untuk verifikasi X-Signature', r.secret, 'Simpan secret ini untuk memverifikasi bahwa request benar dari kami.');
+      }) }],
+    });
+  };
+
+  document.addEventListener('click', async (e) => {
+    const rev = e.target.closest('[data-revoke]');
+    if (rev) {
+      if (!(await UI.confirm({ title: 'Cabut API key', text: 'Aplikasi yang memakai key ini akan langsung ditolak.', ok: 'Cabut key', danger: true }))) return;
+      const row = rev.closest('[data-key]');
+      return UI.run(rev, async () => { await UI.api('DELETE', `/ajax/api-keys/${row.dataset.key}`); row.remove(); UI.toast('API key dicabut'); });
+    }
+    const t = e.target.closest('[data-test]');
+    if (t) return UI.run(t, async () => { const r = await UI.api('POST', `/ajax/webhooks/${t.closest('[data-hook]').dataset.hook}/test`); UI.toast('Webhook merespons HTTP ' + r.status); });
+    const d = e.target.closest('[data-hdel]');
+    if (d) {
+      if (!(await UI.confirm({ title: 'Hapus webhook', text: 'Event tidak akan dikirim lagi ke URL ini.', ok: 'Hapus', danger: true }))) return;
+      const row = d.closest('[data-hook]');
+      UI.run(d, async () => { await UI.api('DELETE', `/ajax/webhooks/${row.dataset.hook}`); row.remove(); UI.toast('Webhook dihapus'); });
+    }
+  });
+})();
+</script>
+<%- include('_bottom') %>

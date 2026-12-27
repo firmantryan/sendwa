@@ -1,0 +1,112 @@
+<%- include('_top') %>
+<%
+  const ST = { draft: ['b-gray', 'Draft'], scheduled: ['b-violet', 'Terjadwal'], running: ['b-amber', 'Berjalan'], done: ['b-green', 'Selesai'], cancelled: ['b-red', 'Dibatalkan'] };
+  const pct = (a, b) => (Number(b) ? Math.round(Number(a || 0) / Number(b) * 100) : 0);
+%>
+<div class="row between" style="margin-bottom:18px">
+  <div class="alert info" style="flex:1;min-width:280px">
+    <i data-lucide="shield-alert"></i>
+    <div>Kirim broadcast hanya ke kontak yang sudah setuju menerima pesan. Jeda acak per device tetap berlaku untuk setiap pesan.</div>
+  </div>
+  <button class="btn btn-dark" id="newBc"><i data-lucide="plus"></i>Broadcast baru</button>
+</div>
+
+<div class="card">
+  <% if (!rows.length) { %>
+    <div class="empty"><div class="ic"><i data-lucide="megaphone"></i></div>Belum ada broadcast.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Broadcast</th><th>Status</th><th>Penerima</th><th>Terkirim</th><th>Diterima</th><th>Dibaca</th><th>Gagal</th><th></th></tr></thead>
+      <tbody>
+      <% rows.forEach(function (b) { const s = ST[b.status] || ST.draft; const total = Number(b.total); %>
+        <tr>
+          <td><b><%= b.name %></b><div class="small muted"><%= b.device_name %> · <%= b.message_type %><% if (b.scheduled_at) { %> · jadwal <%= String(b.scheduled_at).slice(0, 16) %><% } %></div></td>
+          <td><span class="badge <%= s[0] %>"><%= s[1] %></span></td>
+          <td><%= total.toLocaleString('id-ID') %></td>
+          <td><%= Number(b.terkirim || 0).toLocaleString('id-ID') %> <span class="small muted">(<%= pct(b.terkirim, total) %>%)</span></td>
+          <td><%= Number(b.diterima || 0).toLocaleString('id-ID') %> <span class="small muted">(<%= pct(b.diterima, total) %>%)</span></td>
+          <td style="color:var(--blue);font-weight:600"><%= Number(b.dibaca || 0).toLocaleString('id-ID') %> <span class="small muted" style="font-weight:400">(<%= pct(b.dibaca, total) %>%)</span></td>
+          <td><%= Number(b.gagal || 0).toLocaleString('id-ID') %></td>
+          <td><% if (['draft','scheduled','running'].includes(b.status)) { %><button class="btn btn-danger btn-sm" data-cancel="<%= b.id %>">Batalkan</button><% } %></td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+
+<script>
+(function () {
+  const CC = <%- JSON.stringify(cfg.COUNTRY_CODE) %>;
+  const devices = <%- JSON.stringify(devices.map(d => ({ id: d.id, name: d.name, status: d.status }))).replace(/</g, '\\u003c') %>;
+  const labels = <%- JSON.stringify(labels.map(l => ({ id: l.id, name: l.name, total: Number(l.total) }))).replace(/</g, '\\u003c') %>;
+  document.getElementById('newBc').onclick = () => {
+    if (!devices.length) return UI.toast('Tambah device terlebih dahulu', 'err');
+    const m = UI.modal({
+      title: 'Broadcast baru',
+      wide: true,
+      body: `
+        <div class="grid g-2" style="gap:12px">
+          <div class="field"><label>Nama broadcast</label><input class="input" id="bName" placeholder="Promo Desember"></div>
+          <div class="field"><label>Device</label><select class="input" id="bDev">${devices.map((d) => `<option value="${d.id}">${UI.esc(d.name)}${d.status !== 'connected' ? ' (terputus)' : ''}</option>`).join('')}</select></div>
+        </div>
+        <div class="field"><label>Jenis</label>
+          <div class="seg" id="bType"><button type="button" class="on" data-t="text">Teks</button><button type="button" data-t="image">Gambar</button><button type="button" data-t="video">Video</button><button type="button" data-t="document">Dokumen</button></div>
+        </div>
+        <div class="field hidden" id="bMediaWrap"><label>File</label>
+          <div class="row"><label class="btn btn-light" style="cursor:pointer"><i data-lucide="upload"></i>Unggah<input type="file" id="bFile" hidden></label><span class="small muted" id="bFileName">Belum ada file</span></div>
+        </div>
+        <div class="field"><label id="bTextLabel">Pesan</label><textarea class="input" id="bText" placeholder="Tulis pesan broadcast..."></textarea><div class="hint">Bisa memakai <code>{{nama}}</code> dan data pelanggan lain dari menu Kontak.</div></div>
+        ${labels.length ? `<div class="field"><label>Kirim ke label</label><div class="ce-labels" id="bLabels">${labels.map((l) => `<button type="button" data-l="${l.id}">${UI.esc(l.name)} (${l.total})</button>`).join('')}</div></div>` : ''}
+        <div class="field"><label>Nomor tujuan</label><textarea class="input" id="bNums" placeholder="Satu nomor per baris, atau pisahkan dengan koma&#10;081234567890&#10;6285712345678"></textarea><span class="hint" id="bCount">0 nomor unik</span><div class="hint">Kontak yang berhenti berlangganan otomatis dilewati.</div></div>
+        <div class="field"><label>Jadwal kirim <span class="muted">(kosongkan untuk kirim sekarang)</span></label><input class="input" type="datetime-local" id="bAt"></div>`,
+      actions: [
+        { label: 'Batal' },
+        { label: '<i data-lucide="send"></i>Mulai broadcast', cls: 'btn-dark', onClick: (close, btn) => UI.run(btn, async () => {
+            const body = {
+              name: q('#bName').value, device_id: q('#bDev').value, type, text: q('#bText').value,
+              media_url: media.url, filename: media.name, numbers: q('#bNums').value, labels: [...picked], scheduled_at: q('#bAt').value,
+            };
+            const r = await UI.api('POST', '/ajax/broadcasts', body);
+            close();
+            if (r.data.skipped) UI.toast(`${r.data.skipped} nomor dilewati karena berhenti berlangganan`);
+            UI.toast(r.data.scheduled_at ? `Broadcast dijadwalkan (${r.data.total} nomor)` : `Broadcast dimulai ke ${r.data.total} nomor`);
+            setTimeout(() => location.reload(), 900);
+          }) },
+      ],
+    });
+    const q = (s) => m.el.querySelector(s);
+    let type = 'text';
+    const picked = new Set();
+    if (q('#bLabels')) q('#bLabels').onclick = (ev) => { const b = ev.target.closest('[data-l]'); if (!b) return; const id = b.dataset.l; if (picked.has(id)) picked.delete(id); else picked.add(id); b.classList.toggle('on', picked.has(id)); };
+    const media = { url: null, name: null };
+    m.el.querySelectorAll('#bType button').forEach((b) => b.onclick = () => {
+      type = b.dataset.t;
+      m.el.querySelectorAll('#bType button').forEach((x) => x.classList.toggle('on', x === b));
+      q('#bMediaWrap').classList.toggle('hidden', type === 'text');
+      q('#bTextLabel').textContent = type === 'text' ? 'Pesan' : 'Caption (opsional)';
+    });
+    q('#bNums').oninput = () => {
+      const set = new Set(q('#bNums').value.split(/[\s,;]+/).map((x) => x.replace(/\D/g, '').replace(/^0/, CC)).filter((x) => x.length >= 9 && x.length <= 15));
+      q('#bCount').textContent = `${set.size} nomor unik`;
+    };
+    q('#bFile').onchange = function () {
+      const fd = new FormData();
+      fd.append('file', this.files[0]);
+      q('#bFileName').textContent = 'Mengunggah...';
+      UI.api('POST', '/ajax/upload', fd).then((r) => { media.url = r.media_url; media.name = r.filename; q('#bFileName').textContent = r.filename; })
+        .catch((e) => { q('#bFileName').textContent = 'Gagal'; UI.toast(e.message, 'err'); });
+    };
+  };
+
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-cancel]');
+    if (!b) return;
+    if (!(await UI.confirm({ title: 'Batalkan broadcast', text: 'Pesan yang belum terkirim tidak akan dikirim. Pesan yang sudah terkirim tidak bisa ditarik.', ok: 'Batalkan broadcast', danger: true }))) return;
+    UI.run(b, async () => { await UI.api('POST', `/ajax/broadcasts/${b.dataset.cancel}/cancel`); location.reload(); });
+  });
+})();
+</script>
+<%- include('_bottom') %>

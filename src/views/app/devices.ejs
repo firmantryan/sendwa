@@ -1,0 +1,252 @@
+<%- include('_top') %>
+<%
+  const statusBadge = {
+    connected: ['b-green', 'Terhubung'], connecting: ['b-amber', 'Menyambung'], qr: ['b-amber', 'Menunggu scan'],
+    disconnected: ['b-gray', 'Terputus'], logged_out: ['b-red', 'Logout'], banned: ['b-red', 'Dibatasi WhatsApp'],
+  };
+%>
+<div class="alert info" style="margin-bottom:18px">
+  <i data-lucide="info"></i>
+  <div>Gunakan nomor yang sudah aktif dan kirim hanya ke kontak yang bersedia dihubungi. Pengiriman massal ke nomor asing bisa membuat nomor dibatasi oleh WhatsApp.</div>
+</div>
+
+<div class="grid g-3" id="deviceGrid">
+  <% devices.forEach(function (d) { const b = statusBadge[d.status] || statusBadge.disconnected; %>
+    <div class="card device" data-device="<%= d.id %>"
+         data-name="<%= d.name %>" data-min="<%= d.min_delay_sec %>" data-max="<%= d.max_delay_sec %>"
+         data-autoread="<%= d.auto_read_incoming %>" data-preview="<%= d.link_preview %>" data-buttonmode="<%= d.button_mode || 'interactive' %>"
+         data-f10="<%= d.flood_chat_10min %>" data-fh="<%= d.flood_chat_hour %>" data-fd="<%= d.flood_device_hour %>">
+      <div class="device-top">
+        <div class="device-ic"><i data-lucide="smartphone"></i></div>
+        <div style="flex:1;min-width:0">
+          <h3><%= d.name %></h3>
+          <div class="small muted" data-phone><%= d.phone_number ? '+' + d.phone_number : 'Belum ditautkan' %><%= d.wa_name ? ' · ' + d.wa_name : '' %></div>
+        </div>
+        <span class="badge <%= b[0] %>" data-badge><%= b[1] %></span>
+      </div>
+      <div class="meta">
+        <div><small>Jeda kirim</small><%= d.min_delay_sec %>–<%= d.max_delay_sec %> detik</div>
+        <div><small>Auto baca</small><%= d.auto_read_incoming ? 'Aktif' : 'Nonaktif' %></div>
+      </div>
+      <div class="small muted" data-reason><%= d.last_disconnect_reason || '' %></div>
+      <div class="row">
+        <button class="btn btn-dark btn-sm <%= d.status === 'connected' ? 'hidden' : '' %>" data-act="connect"><i data-lucide="qr-code"></i>Hubungkan</button>
+        <a class="btn btn-mint btn-sm <%= d.status === 'connected' ? '' : 'hidden' %>" data-act="send" href="/send?device=<%= d.id %>"><i data-lucide="send"></i>Kirim</a>
+        <button class="btn btn-light btn-sm" data-act="settings"><i data-lucide="settings-2"></i></button>
+        <button class="btn btn-light btn-sm <%= d.status === 'connected' ? '' : 'hidden' %>" data-act="stop" title="Putuskan sementara"><i data-lucide="pause"></i></button>
+        <button class="btn btn-light btn-sm" data-act="logout" title="Logout WhatsApp"><i data-lucide="log-out"></i></button>
+        <button class="btn btn-danger btn-sm" data-act="delete" title="Hapus device"><i data-lucide="trash-2"></i></button>
+      </div>
+    </div>
+  <% }) %>
+  <button class="card device-new" id="addDevice">
+    <div>
+      <div class="device-ic" style="margin:0 auto 12px"><i data-lucide="plus"></i></div>
+      <b>Tambah device</b>
+      <div class="small muted">Sambungkan nomor WhatsApp baru</div>
+    </div>
+  </button>
+</div>
+
+<script>
+(function () {
+  const BADGE = <%- JSON.stringify(statusBadge).replace(/</g, '\\u003c') %>;
+  let current = null; // { id, modal }
+
+  document.getElementById('addDevice').onclick = () => {
+    const m = UI.modal({
+      title: 'Tambah device',
+      body: `<div class="field"><label>Nama device</label><input class="input" id="dName" maxlength="100" placeholder="Contoh: CS Toko, Admin Gudang"></div>
+             <div class="hint small muted">Nama hanya untuk membedakan nomor di dashboard.</div>`,
+      actions: [
+        { label: 'Batal' },
+        { label: 'Simpan & hubungkan', cls: 'btn-dark', onClick: (close, btn) => UI.run(btn, async () => {
+            const r = await UI.api('POST', '/ajax/devices', { name: document.getElementById('dName').value });
+            close();
+            sessionStorage.setItem('connectAfterReload', r.id);
+            location.reload();
+          }) },
+      ],
+    });
+    setTimeout(() => m.el.querySelector('#dName').focus(), 50);
+  };
+
+  const after = sessionStorage.getItem('connectAfterReload');
+  if (after) { sessionStorage.removeItem('connectAfterReload'); openConnect(after); }
+
+  document.getElementById('deviceGrid').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn || btn.tagName === 'A') return;
+    const card = btn.closest('[data-device]');
+    const id = card.dataset.device;
+    const act = btn.dataset.act;
+    if (act === 'connect') return openConnect(id);
+    if (act === 'settings') return openSettings(card);
+    if (act === 'stop') {
+      if (!(await UI.confirm({ title: 'Putuskan sementara', text: 'Koneksi diputus tanpa logout. Anda bisa menyambung lagi tanpa scan ulang.', ok: 'Putuskan' }))) return;
+      return UI.run(btn, async () => { await UI.api('POST', `/ajax/devices/${id}/stop`); UI.toast('Device diputus'); });
+    }
+    if (act === 'logout') {
+      if (!(await UI.confirm({ title: 'Logout WhatsApp', text: 'Perangkat akan dikeluarkan dari WhatsApp di HP. Untuk memakai lagi, perlu scan QR ulang.', ok: 'Logout', danger: true }))) return;
+      return UI.run(btn, async () => { await UI.api('POST', `/ajax/devices/${id}/logout`); UI.toast('Device logout'); });
+    }
+    if (act === 'delete') {
+      if (!(await UI.confirm({ title: 'Hapus device', text: 'Device, riwayat pesan, auto reply, dan webhook milik device ini akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.', ok: 'Hapus permanen', danger: true }))) return;
+      return UI.run(btn, async () => { await UI.api('DELETE', `/ajax/devices/${id}`); card.remove(); UI.toast('Device dihapus'); });
+    }
+  });
+
+  function openConnect(id) {
+    const m = UI.modal({
+      title: 'Hubungkan WhatsApp',
+      body: `
+        <div class="seg" style="margin-bottom:16px">
+          <button class="on" data-tab="qr"><i data-lucide="qr-code"></i>Scan QR</button>
+          <button data-tab="code"><i data-lucide="keyboard"></i>Kode pairing</button>
+        </div>
+        <div data-pane="qr">
+          <div class="qr-box" id="qrBox"><div class="spinner"></div></div>
+          <div class="small muted" style="text-align:center" id="qrInfo">Menyiapkan QR...</div>
+          <ol class="steps-mini">
+            <li>Buka WhatsApp di HP</li>
+            <li>Ketuk <b>⋮ / Pengaturan</b> → <b>Perangkat tertaut</b></li>
+            <li>Ketuk <b>Tautkan perangkat</b>, lalu arahkan kamera ke QR</li>
+          </ol>
+        </div>
+        <div data-pane="code" class="hidden">
+          <div class="field"><label>Nomor WhatsApp yang akan ditautkan</label><input class="input" id="pairPhone" inputmode="tel" placeholder="0812xxxxxxx"></div>
+          <button class="btn btn-dark btn-block" id="pairBtn">Minta kode pairing</button>
+          <div id="pairOut" class="hidden" style="margin-top:16px">
+            <div class="pair-code" id="pairCode">----</div>
+            <ol class="steps-mini">
+              <li>Buka WhatsApp → <b>Perangkat tertaut</b> → <b>Tautkan perangkat</b></li>
+              <li>Ketuk <b>Tautkan dengan nomor telepon</b></li>
+              <li>Masukkan kode di atas</li>
+            </ol>
+          </div>
+        </div>
+        <div id="connOk" class="hidden" style="text-align:center;padding:20px 0">
+          <div class="device-ic" style="margin:0 auto 12px;width:64px;height:64px;border-radius:20px"><i data-lucide="check-check" style="width:30px;height:30px"></i></div>
+          <h3 style="margin:0 0 4px">Terhubung!</h3>
+          <div class="muted" id="connPhone"></div>
+        </div>`,
+      onClose: () => { current = null; },
+    });
+    current = { id, modal: m };
+    const el = m.el;
+
+    el.querySelectorAll('[data-tab]').forEach((t) => t.onclick = () => {
+      el.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x === t));
+      el.querySelectorAll('[data-pane]').forEach((p) => p.classList.toggle('hidden', p.dataset.pane !== t.dataset.tab));
+    });
+
+    UI.api('POST', `/ajax/devices/${id}/connect`, { method: 'qr' })
+      .then((r) => { if (r.mode === 'reconnect') el.querySelector('#qrInfo').textContent = 'Menyambung ulang sesi yang tersimpan...'; })
+      .catch((e) => { el.querySelector('#qrInfo').textContent = e.message; el.querySelector('#qrBox').innerHTML = '<i data-lucide="alert-circle" style="width:40px;height:40px;color:var(--danger)"></i>'; UI.icons(); });
+
+    el.querySelector('#pairBtn').onclick = (ev) => UI.run(ev.currentTarget, async () => {
+      const phone = el.querySelector('#pairPhone').value;
+      await UI.api('POST', `/ajax/devices/${id}/connect`, { method: 'pairing_code', phone });
+      el.querySelector('#pairOut').classList.remove('hidden');
+      el.querySelector('#pairCode').innerHTML = '<div class="spinner" style="margin:0 auto"></div>';
+    });
+  }
+
+  function openSettings(card) {
+    const d = card.dataset;
+    UI.modal({
+      title: 'Pengaturan device',
+      body: `
+        <div class="field"><label>Nama device</label><input class="input" id="sName" value="${UI.esc(d.name)}"></div>
+        <div class="grid g-2" style="gap:12px">
+          <div class="field"><label>Jeda minimal (detik)</label><input class="input" type="number" min="1" max="120" id="sMin" value="${d.min}"></div>
+          <div class="field"><label>Jeda maksimal (detik)</label><input class="input" type="number" min="1" max="300" id="sMax" value="${d.max}"></div>
+        </div>
+        <div class="hint small muted" style="margin:-6px 0 14px">Jeda acak antar pesan membantu mengurangi risiko nomor dibatasi.</div>
+        <div class="field" style="margin-bottom:6px"><label>Batas kirim dari API &amp; dashboard</label></div>
+        <div class="grid g-3" style="gap:12px">
+          <div class="field"><label>Per nomor / 10 mnt</label><input class="input" type="number" min="0" max="1000" id="sF10" value="${d.f10}"></div>
+          <div class="field"><label>Per nomor / jam</label><input class="input" type="number" min="0" max="5000" id="sFH" value="${d.fh}"></div>
+          <div class="field"><label>Seluruh device / jam</label><input class="input" type="number" min="0" max="100000" id="sFD" value="${d.fd}"></div>
+        </div>
+        <div class="hint small muted" style="margin:-6px 0 14px">Mencegah satu nomor dibanjiri pesan (mudah dianggap spam). Isi 0 untuk mematikan. Pesan prioritas (OTP), bot, dan broadcast tidak dibatasi di sini.</div>
+        <label class="check" style="margin-bottom:12px"><span class="switch"><input type="checkbox" id="sRead" ${d.autoread === '1' ? 'checked' : ''}><span></span></span>Otomatis tandai pesan masuk sebagai dibaca (centang biru)</label>
+        <label class="check" style="margin-bottom:14px"><span class="switch"><input type="checkbox" id="sPrev" ${d.preview === '1' ? 'checked' : ''}><span></span></span>Tampilkan preview untuk link di pesan teks</label>
+        <div class="field"><label>Metode kirim tombol &amp; list</label>
+          <select class="input" id="sBtn">
+            <option value="interactive" ${d.buttonmode !== 'interactive_alt' ? 'selected' : ''}>Metode A — standar (disarankan)</option>
+            <option value="interactive_alt" ${d.buttonmode === 'interactive_alt' ? 'selected' : ''}>Metode B — alternatif (bila A tidak tampil)</option>
+          </select>
+          <div class="hint small muted" style="margin-top:6px">Tombol asli WhatsApp bukan fitur resmi. Bila tombol tidak muncul di HP penerima, coba ganti ke metode lain lalu kirim ulang. Bila gagal, pesan ditandai gagal beserta alasannya.</div>
+        </div>`,
+      actions: [
+        { label: 'Batal' },
+        { label: 'Simpan', cls: 'btn-dark', onClick: (close, btn) => UI.run(btn, async () => {
+            await UI.api('PATCH', `/ajax/devices/${card.dataset.device}`, {
+              name: document.getElementById('sName').value,
+              min_delay_sec: document.getElementById('sMin').value,
+              max_delay_sec: document.getElementById('sMax').value,
+              flood_chat_10min: document.getElementById('sF10').value,
+              flood_chat_hour: document.getElementById('sFH').value,
+              flood_device_hour: document.getElementById('sFD').value,
+              auto_read_incoming: document.getElementById('sRead').checked,
+              link_preview: document.getElementById('sPrev').checked,
+              button_mode: document.getElementById('sBtn').value,
+            });
+            close(); location.reload();
+          }) },
+      ],
+    });
+  }
+
+  function updateCard(id, status, phone, reason) {
+    const card = document.querySelector(`[data-device="${id}"]`);
+    if (!card) return;
+    const b = BADGE[status] || BADGE.disconnected;
+    const badge = card.querySelector('[data-badge]');
+    badge.className = 'badge ' + b[0];
+    badge.textContent = b[1];
+    card.querySelector('[data-reason]').textContent = reason || '';
+    if (phone) card.querySelector('[data-phone]').textContent = '+' + phone;
+    const on = status === 'connected';
+    card.querySelector('[data-act="connect"]').classList.toggle('hidden', on);
+    card.querySelector('[data-act="send"]').classList.toggle('hidden', !on);
+    card.querySelector('[data-act="stop"]').classList.toggle('hidden', !on);
+  }
+
+  const sock = UI.socket();
+  if (!sock) return;
+  sock.on('device:qr', (d) => {
+    if (!current || current.id !== d.deviceId) return;
+    const el = current.modal.el;
+    el.querySelector('#qrBox').innerHTML = `<img src="${d.qr}" alt="QR WhatsApp">`;
+    el.querySelector('#qrInfo').textContent = `QR diperbarui otomatis (${d.count}/${d.max}). Scan sebelum kedaluwarsa.`;
+  });
+  sock.on('device:pairing-code', (d) => {
+    if (!current || current.id !== d.deviceId) return;
+    current.modal.el.querySelector('#pairCode').textContent = d.code;
+  });
+  sock.on('device:status', (d) => {
+    updateCard(d.deviceId, d.status, d.phone, d.reason);
+    if (current && current.id === d.deviceId && d.status === 'connected') {
+      const el = current.modal.el;
+      el.querySelectorAll('[data-pane], .seg').forEach((x) => x.classList.add('hidden'));
+      el.querySelector('#connOk').classList.remove('hidden');
+      el.querySelector('#connPhone').textContent = d.phone ? '+' + d.phone : '';
+      UI.icons();
+      const m = current.modal;
+      setTimeout(() => { m.close(); location.reload(); }, 1600);
+    }
+  });
+  sock.on('device:expired', (d) => {
+    if (!current || current.id !== d.deviceId) return;
+    const el = current.modal.el;
+    el.querySelector('#qrBox').innerHTML = `<button class="btn btn-dark" id="retryQr"><i data-lucide="refresh-cw"></i>Muat ulang QR</button>`;
+    el.querySelector('#qrInfo').textContent = 'QR kedaluwarsa.';
+    UI.icons();
+    el.querySelector('#retryQr').onclick = () => { current.modal.close(); openConnect(d.deviceId); };
+  });
+  sock.on('device:error', (d) => UI.toast(d.message, 'err'));
+})();
+</script>
+<%- include('_bottom') %>

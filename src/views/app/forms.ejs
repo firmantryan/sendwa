@@ -1,0 +1,49 @@
+<%- include('_top') %>
+<% const ST = { new: ['b-blue', 'Baru'], process: ['b-amber', 'Diproses'], done: ['b-green', 'Selesai'], rejected: ['b-red', 'Ditolak'] }; const isUrl = (v) => /^https?:\/\//i.test(v); %>
+<div class="card">
+  <form class="row" method="get" style="margin-bottom:16px">
+    <input class="input" name="q" placeholder="Cari tiket, nama, nomor, atau isi" value="<%= f.q %>" style="flex:1;min-width:180px;width:auto">
+    <select class="input" name="form" style="width:auto" onchange="this.form.submit()" aria-label="Form"><option value="">Semua form</option><% out.forms.forEach(function (x) { %><option value="<%= x.name %>" <%= f.form === x.name ? 'selected' : '' %>><%= x.name %> (<%= Number(x.total) %>)</option><% }) %></select>
+    <select class="input" name="status" style="width:auto" onchange="this.form.submit()" aria-label="Status"><option value="">Semua status</option><% Object.keys(ST).forEach(function (k) { %><option value="<%= k %>" <%= f.status === k ? 'selected' : '' %>><%= { new: t('Baru'), process: t('Diproses'), done: t('Selesai'), rejected: t('Ditolak') }[k] %></option><% }) %></select>
+    <button class="btn btn-light" type="submit"><i data-lucide="search"></i><span>Cari</span></button>
+    <a class="btn btn-light" href="/forms/export?<%= new URLSearchParams({ q: f.q, form: f.form, status: f.status }).toString() %>"><i data-lucide="download"></i><span>Ekspor CSV</span></a>
+  </form>
+  <% if (!out.rows.length) { %>
+    <div class="empty"><div class="ic"><i data-lucide="inbox"></i></div><b>Belum ada data masuk</b><div class="small" style="margin:4px auto 0;max-width:460px">Tambahkan kotak Tanya dan Simpan data di kanvas bot. Coba templat "Terima pesanan" atau "Reservasi" untuk mulai cepat.</div></div>
+  <% } else { %>
+  <div class="table-wrap" style="margin-bottom:0"><table class="table">
+    <thead><tr><th>Tiket</th><th>Pelanggan</th><th>Isian</th><th>Status</th><th></th></tr></thead>
+    <tbody><% out.rows.forEach(function (e) { %>
+      <tr><td><b><%= e.ticket_no %></b><div class="small muted"><%= e.form_name %></div><div class="small muted"><%= String(e.created_at).slice(0, 16) %></div></td>
+        <td><%= e.contact_name || '-' %><div class="small muted"><%= /^\d+$/.test(e.contact_key) ? '+' + e.contact_key : e.contact_key %></div></td>
+        <td style="min-width:220px"><% e.fields.forEach(function (x) { %><div class="small" style="overflow-wrap:anywhere"><span class="muted"><%= x.key %>:</span> <% if (isUrl(x.value)) { %><a href="<%= x.value %>" target="_blank" rel="noopener noreferrer" style="text-decoration:underline">Buka berkas</a><% } else { %><%= x.value %><% } %></div><% }) %><% if (e.note) { %><div class="small" style="margin-top:4px"><i><%= e.note %></i></div><% } %></td>
+        <td><span class="badge <%= ST[e.status][0] %>"><%= { new: t('Baru'), process: t('Diproses'), done: t('Selesai'), rejected: t('Ditolak') }[e.status] %></span></td>
+        <td><div class="row" style="flex-wrap:nowrap;gap:6px"><button class="btn btn-light btn-sm" data-edit="<%= e.id %>" data-status="<%= e.status %>" data-note="<%= e.note || '' %>" data-no="<%= e.ticket_no %>">Ubah</button><button class="btn btn-danger btn-icon btn-sm" data-del="<%= e.id %>" aria-label="Hapus"><i data-lucide="trash-2"></i></button></div></td></tr>
+    <% }) %></tbody></table></div>
+  <%- include('_pager') %>
+  <% } %>
+</div>
+<script>
+(function () {
+  const esc = UI.esc;
+  const ST = [['new', 'Baru'], ['process', 'Diproses'], ['done', 'Selesai'], ['rejected', 'Ditolak']];
+  document.querySelector('.content').addEventListener('click', async (ev) => {
+    const d = ev.target.closest('[data-del]'), e = ev.target.closest('[data-edit]');
+    if (d && await UI.confirm({ title: 'Hapus data', text: 'Data ini dihapus permanen dan nomor tiketnya tidak bisa dicek lagi.', ok: 'Hapus', danger: true })) UI.run(d, async () => { await UI.api('DELETE', '/ajax/forms/' + d.dataset.del); location.reload(); });
+    if (!e) return;
+    const m = UI.modal({ title: e.dataset.no, body: `<div class="field"><label>Status</label><select class="input" id="fS">${ST.map((s) => `<option value="${s[0]}" ${s[0] === e.dataset.status ? 'selected' : ''}>${s[1]}</option>`).join('')}</select></div>
+      <div class="field"><label>Catatan</label><input class="input" id="fN" maxlength="500" value="${esc(e.dataset.note)}"><div class="hint">Terlihat oleh pelanggan saat mengecek tiketnya lewat bot.</div></div>
+      <label class="check" style="margin-bottom:10px"><span class="switch"><input type="checkbox" id="fK"><span></span></span>Kabari pelanggan lewat WhatsApp</label>
+      <div class="field hidden" id="fW"><textarea class="input" id="fM" maxlength="2000"></textarea></div>`,
+      actions: [{ label: 'Batal' }, { label: 'Simpan', cls: 'btn-dark', onClick: (close, btn) => UI.run(btn, async () => {
+        await UI.api('PATCH', '/ajax/forms/' + e.dataset.edit, { status: q('#fS').value, note: q('#fN').value, notify: q('#fK').checked, message: q('#fM').value });
+        close(); location.reload();
+      }) }] });
+    const q = (s) => m.el.querySelector(s);
+    const text = () => { const s = ST.find((x) => x[0] === q('#fS').value)[1]; q('#fM').value = 'Kabar untuk tiket' + ' *' + e.dataset.no + '*: ' + s + (q('#fN').value ? '\n' + q('#fN').value : ''); };
+    q('#fK').onchange = () => { q('#fW').classList.toggle('hidden', !q('#fK').checked); text(); };
+    q('#fS').onchange = text; q('#fN').oninput = text;
+  });
+})();
+</script>
+<%- include('_bottom') %>

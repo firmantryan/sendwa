@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="<%= lang %>">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %> · <%= cfg.APP_NAME %></title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/app.css?v=<%= cfg.VERSI %>">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <% (locals.css || []).forEach(function (c) { %><link rel="stylesheet" href="/assets/css/<%= c %>.css?v=<%= cfg.VERSI %>">
+  <% }) %>
+  <script>window.APP_UTC_OFFSET = <%- JSON.stringify(cfg.UTC_OFFSET) %>;</script>
+  <script src="/assets/js/lucide.min.js?v=<%= cfg.VERSI %>"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/assets/js/ui.js?v=<%= cfg.VERSI %>"></script>
+</head>
+<body>
+<%
+  const nav = [
+    { href: '/', icon: 'layout-dashboard', label: 'Ringkasan' },
+    { href: '/devices', icon: 'smartphone', label: 'Device' },
+    { href: '/send', icon: 'send', label: 'Kirim Pesan' },
+    { href: '/messages', icon: 'list-checks', label: 'Riwayat' },
+    { href: '/groups', icon: 'users-round', label: 'Grup' },
+    { href: '/inbox', icon: 'messages-square', label: 'Chat', badge: Number(locals.csBadge || 0) },
+    { href: '/contacts', icon: 'contact-round', label: 'Kontak' },
+    { group: 'Otomasi' },
+    { href: '/broadcasts', icon: 'megaphone', label: 'Broadcast' },
+    { href: '/bot', icon: 'bot-message-square', label: 'Bot' },
+    { href: '/forms', icon: 'inbox', label: 'Data Masuk' },
+    { href: '/sumber-data', icon: 'table-2', label: 'Sumber Data' },
+    { href: '/auto-replies', icon: 'bot', label: 'Auto Reply' },
+    { href: '/n8n', icon: 'workflow', label: 'Connect n8n' },
+    { href: '/developer', icon: 'code-2', label: 'Developer' },
+    { href: '/docs', icon: 'book-open', label: 'Dokumentasi API' },
+    { group: 'AI' },
+    { href: '/ai/providers', icon: 'key-round', label: 'AI Provider' },
+    { href: '/ai/models', icon: 'sliders-horizontal', label: 'Konfigurasi AI' },
+    { href: '/ai/logs', icon: 'scroll-text', label: 'Log AI' },
+    { group: 'Akun' },
+    { href: '/team', icon: 'users', label: 'Tim CS' },
+    { href: '/settings', icon: 'settings', label: 'Pengaturan' },
+  ];
+  if (user && user.is_cs) { nav.length = 0; nav.push({ href: '/inbox', icon: 'messages-square', label: 'Chat', badge: Number(locals.csBadge || 0) }); }
+  const isActive = (h) => h === '/' ? path === '/' : path.indexOf(h) === 0;
+%>
+<div class="shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="side-inner">
+      <a class="brand" href="<%= user && user.is_cs ? '/inbox' : '/' %>">
+        <span class="brand-mark"><svg width="19" height="19" viewBox="7 8 46 46" fill="none"><rect x="9" y="10" width="42" height="32" rx="10" fill="#ffffff"/><path d="M18 41 L13 51 L29 41 Z" fill="#ffffff" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/><path d="M33 15 L22 30 H30 L27 38 L39 22 H31 Z" fill="#23c48a" stroke="#23c48a" stroke-width="1.5" stroke-linejoin="round"/></svg></span>
+        <span class="lbl"><%= cfg.APP_NAME %></span>
+      
+      </a>
+      <nav class="nav">
+        <% nav.forEach(function (n) { %>
+          <% if (n.group) { %><div class="nav-group"><%= n.group %></div><% } else { %>
+            <a href="<%= n.href %>" title="<%= n.label %>" class="<%= !n.ext && isActive(n.href) ? 'active' : '' %>"<% if (n.ext) { %> target="_blank" rel="noopener"<% } %>><i data-lucide="<%= n.icon %>"></i><span class="lbl"><%= n.label %></span><% if (n.badge) { %><span class="count"><%= n.badge %></span><% } %></a>
+          <% } %>
+        <% }) %>
+      </nav>
+      <% if (user.is_cs) { %><div class="side-plan"><b>Akun CS</b><div class="small muted" style="margin-top:4px">Anda masuk sebagai anggota tim CS <%= user.name %>.</div></div><% } %>
+      <% if (cfg.SOURCE_URL) { %><a class="lbl small muted" style="padding:10px 14px 0" href="<%= cfg.SOURCE_URL %>" target="_blank" rel="noopener">v<%= cfg.VERSI.replace('-en', '') %> · Kode sumber</a><% } %>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <button class="btn btn-light btn-icon sb-toggle" data-toggle-sidebar aria-label="Ciutkan/lebarkan sidebar" title="Sembunyikan/tampilkan sidebar"><i data-lucide="menu"></i></button>
+      <div>
+        <h1><%= title %></h1>
+        <% if (locals.subtitle) { %><p><%= subtitle %></p><% } %>
+      </div>
+      <div class="top-right">
+        <%- include('../_lang') %>
+        <% if (!user.is_cs) { %><a class="btn btn-dark btn-sm" href="/send"><i data-lucide="plus"></i><span>Pesan baru</span></a><% } %>
+        <div class="user-chip">
+          <span class="who small"><b><%= user.name %></b></span>
+          <span class="avatar"><%= user.name.trim().charAt(0).toUpperCase() %></span>
+          <button class="btn btn-light btn-icon" data-logout title="Keluar" aria-label="Keluar"><i data-lucide="log-out"></i></button>
+        </div>
+      </div>
+    </header>
+    <section class="content">

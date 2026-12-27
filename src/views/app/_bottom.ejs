@@ -1,0 +1,24 @@
+    </section>
+  </main>
+</div>
+<script>
+  UI.icons();
+  // Notifikasi pesan masuk di semua halaman
+  (function () {
+    const socket = UI.socket();
+    if (!socket) return;
+    socket.on('bot:handoff', function (h) {
+      UI.beep();
+      UI.toast('🙋 ' + (h.name || h.key) + ' butuh CS. Buka menu Chat untuk menanganinya.', 'ok', 6000);
+      const b = document.querySelector('.nav a[href="/inbox"]');
+      if (b) { let c = b.querySelector('.count'); if (!c) { c = document.createElement('span'); c.className = 'count'; c.textContent = '0'; b.appendChild(c); } c.textContent = String((parseInt(c.textContent, 10) || 0) + 1); }
+    });
+    socket.on('form:new', function (f) { UI.toast('📥 ' + (f.form || 'Data Masuk') + ': ' + f.ticket + (f.name ? ' · ' + f.name : ''), 'ok', 6000); });
+    socket.on('message:in', function (m) {
+      if (window.onIncoming) return window.onIncoming(m);
+      UI.toast('Pesan baru dari ' + (m.name || m.from) + ': ' + (m.body || m.type).slice(0, 60));
+    });
+  })();
+</script>
+</body>
+</html>

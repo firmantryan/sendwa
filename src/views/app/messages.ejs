@@ -1,0 +1,99 @@
+<%- include('_top') %>
+<%
+  const peer = (m) => m.remote_phone ? '+' + m.remote_phone : (m.remote_jid.endsWith('@g.us') ? 'Grup · ' + jidToPhone(m.remote_jid) : jidToPhone(m.remote_jid));
+  const TYPE = { text: 'Teks', image: 'Gambar', video: 'Video', document: 'Dokumen', audio: 'Audio', location: 'Lokasi', buttons: 'Tombol', list: 'List' };
+  const SRC = { dashboard: 'Dashboard', api: 'API', broadcast: 'Broadcast', auto_reply: 'Auto reply' };
+  const qs = (extra) => { const p = Object.assign({}, filter, extra); return '?' + Object.keys(p).filter(k => p[k]).map(k => k + '=' + encodeURIComponent(p[k])).join('&'); };
+%>
+<div class="card">
+  <form class="row" method="get" style="margin-bottom:18px">
+    <input class="input" name="q" value="<%= filter.q || '' %>" placeholder="Cari nomor atau isi pesan" style="max-width:280px">
+    <select class="input" name="status" style="max-width:170px">
+      <option value="">Semua status</option>
+      <% ['queued','sent','delivered','read','failed'].forEach(function (s) { %>
+        <option value="<%= s %>" <%= filter.status === s ? 'selected' : '' %>><%= { queued: 'Antre', sent: 'Terkirim', delivered: 'Diterima', read: 'Dibaca', failed: 'Gagal' }[s] %></option>
+      <% }) %>
+    </select>
+    <select class="input" name="device" style="max-width:200px">
+      <option value="">Semua device</option>
+      <% devices.forEach(function (d) { %><option value="<%= d.id %>" <%= filter.device === d.id ? 'selected' : '' %>><%= d.name %></option><% }) %>
+    </select>
+    <button class="btn btn-dark btn-sm"><i data-lucide="filter"></i>Filter</button>
+    <% if (filter.q || filter.status || filter.device) { %><a class="btn btn-light btn-sm" href="/messages">Reset</a><% } %>
+  </form>
+
+  <% if (!rows.length) { %>
+    <div class="empty"><div class="ic"><i data-lucide="list-checks"></i></div>Belum ada pesan keluar.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Waktu</th><th>Tujuan</th><th>Jenis</th><th>Isi</th><th>Sumber</th><th>Status</th></tr></thead>
+      <tbody>
+      <% rows.forEach(function (m) { %>
+        <tr class="click" data-id="<%= m.id %>">
+          <td class="small muted" data-time="<%= m.created_at %>"></td>
+          <td><b><%= peer(m) %></b><div class="small muted"><%= m.device_name %></div></td>
+          <td>
+            <span class="badge plain b-gray"><%= TYPE[m.message_type] || m.message_type %></span>
+            <% if (m.used_fallback) { %><span class="badge plain b-amber" title="Tombol dikirim sebagai teks bernomor">teks</span><% } %>
+          </td>
+          <td class="clip"><%= m.body || m.media_filename || m.location_name || '—' %></td>
+          <td class="small muted"><%= SRC[m.source] || m.source %></td>
+          <td data-status-cell data-status="<%= m.status %>" title="<%= m.error_message || '' %>"></td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <div class="pager">
+    <% if (page > 1) { %><a class="btn btn-light btn-sm" href="<%= qs({ page: page - 1 }) %>"><i data-lucide="chevron-left"></i>Sebelumnya</a><% } %>
+    <% if (hasNext) { %><a class="btn btn-light btn-sm" href="<%= qs({ page: page + 1 }) %>">Berikutnya<i data-lucide="chevron-right"></i></a><% } %>
+  </div>
+  <% } %>
+</div>
+
+<script>
+(function () {
+  document.querySelectorAll('[data-time]').forEach((el) => el.textContent = UI.fmtTime(el.dataset.time));
+  document.querySelectorAll('[data-status-cell]').forEach((el) => el.innerHTML = UI.ticks(el.dataset.status));
+
+  const sock = UI.socket();
+  if (sock) sock.on('message:status', (d) => {
+    const td = document.querySelector(`tr[data-id="${d.id}"] [data-status-cell]`);
+    if (td) { td.innerHTML = UI.ticks(d.status); UI.icons(); if (d.error) td.title = d.error; }
+  });
+
+  const LABEL = { sent: 'Terkirim', delivered: 'Diterima', read: 'Dibaca', played: 'Diputar', failed: 'Gagal' };
+  document.querySelector('tbody')?.addEventListener('click', async (e) => {
+    const tr = e.target.closest('tr[data-id]');
+    if (!tr) return;
+    let m;
+    try { m = (await UI.api('GET', '/ajax/messages/' + tr.dataset.id)).data; } catch (err) { return UI.toast(err.message, 'err'); }
+    const btns = m.buttons.length ? `<dt>Tombol</dt><dd>${m.buttons.map((b) => `<span class="badge plain b-violet" style="margin:0 4px 4px 0">${UI.esc(b.label)} · ${UI.esc(b.type)}</span>`).join('')}</dd>` : '';
+    const items = m.list_items.length ? `<dt>List</dt><dd>${m.list_items.map((i) => UI.esc(i.title)).join(', ')}</dd>` : '';
+    const tl = [['Dibuat', m.created_at], ['Terkirim', m.sent_at], ['Diterima', m.delivered_at], ['Dibaca', m.read_at]]
+      .map(([l, t]) => `<li><span class="badge ${t ? 'b-green' : 'b-gray'}">${l}</span><span class="small muted">${t ? UI.fmtTime(t) : '—'}</span></li>`).join('');
+    const group = m.group_receipts.length
+      ? `<h4 style="margin:18px 0 8px">Tanda terima grup</h4><div class="small">${m.group_receipts.filter((g) => g.status === 'read' || g.status === 'played').length} anggota membaca, ${m.group_receipts.filter((g) => g.status === 'delivered').length} menerima</div>` : '';
+    UI.modal({
+      title: 'Detail pesan',
+      wide: true,
+      body: `<dl class="kv">
+          <dt>Tujuan</dt><dd>${UI.esc(m.phone ? '+' + m.phone : m.chat)}</dd>
+          <dt>Device</dt><dd>${UI.esc(m.device_name)}</dd>
+          <dt>Jenis</dt><dd>${UI.esc(m.type)}${m.used_fallback ? ' <span class="badge plain b-amber">dikirim sebagai teks</span>' : ''}</dd>
+          <dt>Status</dt><dd>${UI.ticks(m.status)} ${m.error ? '<span class="small" style="color:var(--danger)">' + UI.esc(m.error) + '</span>' : ''}</dd>
+          ${m.text ? `<dt>Isi</dt><dd style="white-space:pre-wrap">${UI.esc(m.text)}</dd>` : ''}
+          ${m.media_url ? `<dt>Media</dt><dd><a href="${UI.esc(m.media_url)}" target="_blank" rel="noopener" style="color:var(--green)">${UI.esc(m.filename || 'Buka file')}</a></dd>` : ''}
+          ${btns}${items}
+          <dt>ID pesan</dt><dd class="mono">${UI.esc(m.id)}</dd>
+        </dl>
+        <h4 style="margin:18px 0 8px">Linimasa</h4><ul class="timeline">${tl}</ul>${group}`,
+      actions: m.status === 'failed'
+        ? [{ label: 'Tutup' }, { label: '<i data-lucide="rotate-cw"></i>Kirim ulang', cls: 'btn-dark', onClick: (close, b) => UI.run(b, async () => { await UI.api('POST', `/ajax/messages/${m.id}/retry`); close(); UI.toast('Pesan masuk antrean lagi'); }) }]
+        : [{ label: 'Tutup' }],
+    });
+  });
+})();
+</script>
+<%- include('_bottom') %>

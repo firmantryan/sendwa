@@ -1,0 +1,130 @@
+<%- include('_top') %>
+<% if (!devices.length) { %>
+  <div class="card"><div class="empty"><div class="ic"><i data-lucide="smartphone"></i></div><b>Belum ada device</b>
+    <div class="small" style="margin:6px 0 14px">Bot dipasang pada satu nomor WhatsApp. Hubungkan device terlebih dahulu.</div>
+    <a class="btn btn-dark" href="/devices">Tambah device</a></div></div>
+<% } else { %>
+<div class="bot-bar">
+  <select class="input" id="devSel" aria-label="Device">
+    <% devices.forEach(function (d) { %><option value="<%= d.id %>" <%= d.id === devId ? 'selected' : '' %>><%= d.name %><%= d.phone_number ? ' · +' + d.phone_number : '' %></option><% }) %>
+  </select>
+  <% if (bot) { %>
+    <div class="bot-tabs" id="botTabs"><button class="on" data-tab="flow">Alur</button><button data-tab="ai">Model AI</button><button data-tab="set">Pengaturan</button></div>
+    <div class="grow"></div>
+    <span class="bot-state" id="stateLbl"><label class="check" style="gap:8px"><span class="switch"><input type="checkbox" id="botActive" <%= bot.is_active ? 'checked' : '' %>><span></span></span><span id="stateTxt"><%= bot.is_active ? 'Bot aktif' : 'Bot nonaktif' %></span><span class="badge plain hidden" id="testBadge" style="background:#fff3cd;color:#8a6100;margin-left:6px">Mode tes</span></label></span>
+    <button class="btn btn-light" id="btnImport" title="Impor alur dari JSON"><i data-lucide="upload"></i><span>Impor</span></button>
+    <a class="btn btn-light" id="btnExport" href="/ajax/bot/<%= bot.id %>/export" title="Ekspor alur ke JSON"><i data-lucide="download"></i><span>Ekspor</span></a>
+    <button class="btn btn-light" id="btnCheck"><i data-lucide="list-checks"></i><span>Periksa</span></button>
+    <button class="btn btn-dark" id="btnSave"><i data-lucide="save"></i><span>Simpan</span><i class="dirty-dot" id="dirtyDot"></i></button>
+  <% } %>
+</div>
+
+<% if (!bot) { %>
+  <div class="card"><div class="empty">
+    <div class="ic"><i data-lucide="bot-message-square"></i></div>
+    <b>Belum ada bot untuk device ini</b>
+    <div class="small" style="margin:6px auto 16px;max-width:520px">Bot menjawab pelanggan lewat alur yang Anda susun di kanvas. Pesan yang tidak cocok dengan aturan bisa dijawab AI, dan percakapan sulit bisa diambil alih oleh tim CS. Kami siapkan contoh alur (menu, harga, info, hubungi CS) yang bisa Anda ubah.</div>
+    <button class="btn btn-dark" id="mkBot"><i data-lucide="sparkles"></i><span>Buat bot dari contoh</span></button>
+  </div></div>
+  <script>
+    document.getElementById('devSel').onchange = (e) => { location.href = '/bot?device=' + encodeURIComponent(e.target.value); };
+    document.getElementById('mkBot').onclick = (e) => UI.run(e.currentTarget, async () => { await UI.api('POST', '/ajax/bot', { device_id: <%- JSON.stringify(devId) %> }); location.reload(); });
+  </script>
+<% } else { %>
+
+<!-- ============ TAB ALUR ============ -->
+<div id="tab-flow">
+  <div class="bt-wrap" id="btWrap">
+    <div id="cv">
+      <div id="world"><svg id="edgesvg"></svg><div id="labels"></div><div id="nodes"></div></div>
+      <div class="bt-tools" id="tools">
+        <button class="btn btn-add" id="btnAdd" title="Tambah kotak"><i data-lucide="plus"></i><span>Tambah</span></button>
+        <button class="btn" data-add="message" title="Tambah pesan"><i data-lucide="message-square-text"></i><span>Pesan</span></button>
+        <button class="btn" data-add="ask" title="Tambah pertanyaan"><i data-lucide="circle-help"></i><span>Tanya</span></button>
+        <span class="tb-sep"></span>
+        <button class="btn tb-i" id="btnUndo" title="Urungkan (Ctrl+Z)" aria-label="Urungkan"><i data-lucide="undo-2"></i></button>
+        <button class="btn tb-i" id="btnRedo" title="Ulangi (Ctrl+Y)" aria-label="Ulangi"><i data-lucide="redo-2"></i></button>
+        <button class="btn tb-i" id="btnLasso" title="Pilih banyak kotak" aria-label="Pilih banyak kotak"><i data-lucide="box-select"></i></button>
+        <button class="btn tb-i" id="btnTidy" title="Rapikan otomatis" aria-label="Rapikan otomatis"><i data-lucide="layout-grid"></i></button>
+        <button class="btn tb-i" id="btnFind" title="Cari kotak (Ctrl+F)" aria-label="Cari kotak"><i data-lucide="search"></i></button>
+        <button class="btn tb-i" id="btnStat" title="Statistik 7 hari" aria-label="Statistik 7 hari"><i data-lucide="bar-chart-3"></i></button>
+        <span class="tb-sep"></span>
+        <button class="btn" id="btnTpl" title="Templat alur"><i data-lucide="layout-template"></i><span>Templat</span></button>
+        <button class="btn tb-i" id="btnHist" title="Riwayat versi" aria-label="Riwayat versi"><i data-lucide="history"></i></button>
+        <button class="btn" id="btnSim" title="Uji coba bot"><i data-lucide="play"></i><span>Uji coba</span></button>
+      </div>
+      <div class="bt-zoom">
+        <button class="btn btn-icon btn-sm" id="zOut" aria-label="Perkecil"><i data-lucide="zoom-out"></i></button>
+        <span class="zl" id="zLbl">100%</span>
+        <button class="btn btn-icon btn-sm" id="zIn" aria-label="Perbesar"><i data-lucide="zoom-in"></i></button>
+        <button class="btn btn-icon btn-sm" id="zFit" aria-label="Pas layar" title="Pas layar"><i data-lucide="maximize"></i></button>
+        <button class="btn btn-sm iss-btn" id="issBtn" title="Hasil pemeriksaan alur"><i data-lucide="check-circle-2"></i><span id="issTxt">Alur OK</span></button>
+      </div>
+      <div class="bt-pal hidden" id="palette"></div>
+      <div class="bt-mini"><canvas id="mini" aria-hidden="true"></canvas></div>
+    </div>
+    <aside class="bt-side" id="side">
+      <div class="bt-side-tabs"><button class="on" data-side="props">Properti</button><button data-side="sim">Uji coba</button><button data-side="chat">Chat AI</button><button class="btn btn-light btn-icon btn-sm bt-side-close" id="sideClose" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+      <div class="bt-side-body" id="sideBody"></div>
+    </aside>
+  </div>
+</div>
+
+<!-- ============ TAB MODEL AI ============ -->
+<div id="tab-ai" class="hidden">
+  <div class="card bt-card">
+    <div class="card-head"><h3>Model AI <span class="small" style="font-weight:400;color:var(--muted)" id="mCount"></span></h3>
+      <button class="btn btn-dark btn-sm" id="mAdd" type="button"><i data-lucide="plus"></i><span>Tambah model</span></button></div>
+    <div class="bt-help"><b>Opsional.</b> Bila daftar ini kosong, bot memakai model bersama dari menu Konfigurasi AI. Tambahkan model di sini hanya bila bot ini perlu API key atau model yang berbeda. Model dipakai <b>berurutan dari atas</b>: bila model 1 gagal (kuota habis, error, atau tidak merespons), pesan otomatis dijawab model 2, dan seterusnya. Gunakan tombol panah untuk mengatur urutan.</div>
+    <div id="mList"></div>
+    <div class="bt-help" style="margin-top:14px">Instruksi, knowledge, sumber data, dan memori percakapan tidak diatur di sini, melainkan <b>di setiap kotak AI</b> pada tab Alur (seperti AI Agent di n8n), jadi tiap kotak AI bisa punya tugas berbeda. Pilih penyedia: OpenAI, Google Gemini, Anthropic Claude, atau <a href="https://dattioai.com/docs" target="_blank" rel="noopener noreferrer" style="text-decoration:underline">Dattio AI</a>.</div>
+  </div>
+</div>
+
+<!-- ============ TAB PENGATURAN ============ -->
+<div id="tab-set" class="hidden">
+  <div class="card bt-card">
+    <div class="card-head"><h3>Identitas bot</h3></div>
+    <div class="two-col">
+      <div class="field"><label>Nama asisten</label><input class="input" id="sBotName" maxlength="60" value="<%= bot.bot_name %>"><div class="hint">Dipakai sebagai <code>{{bot}}</code> di pesan dan sebagai nama persona AI.</div></div>
+      <div class="field"><label>Nama bot (internal)</label><input class="input" id="sName" maxlength="80" value="<%= bot.name %>"></div>
+    </div>
+    <div class="card-head"><h3>Balasan seperti manusia</h3>
+      <label class="check"><span class="switch"><input type="checkbox" id="sHuman2" <%= Number(bot.humanize) ? 'checked' : '' %>><span></span></span>Pura-pura mengetik</label></div>
+    <div class="bt-help">Sebelum membalas, bot menampilkan status <b>"sedang mengetik…"</b> di WhatsApp pelanggan selama beberapa detik (lebih lama untuk balasan yang panjang), lalu baru mengirim. Semua balasan bot juga mengikuti <b>jeda kirim device</b> (Pengaturan device: jeda minimal dan maksimal), jadi tidak terasa seperti mesin.</div>
+    <div class="bt-help">Efek ini juga: menandai pesan pelanggan sudah dibaca sebelum mengetik, menunggu bila pelanggan masih mengetik (maksimal 20 detik), memecah balasan panjang menjadi beberapa gelembung (menu bernomor tidak dipecah), dan membatalkan balasan yang masih antre bila Anda sudah membalas langsung dari HP.</div>
+    <div class="card-head"><h3>Mode tes</h3>
+      <label class="check"><span class="switch"><input type="checkbox" id="sTestMode" <%= bot.test_mode ? 'checked' : '' %>><span></span></span>Mode tes</label></div>
+    <div class="bt-help">Saat mode tes aktif, bot <b>hanya membalas nomor WhatsApp di bawah ini</b>. Pelanggan lain tidak dibalas sama sekali (menu Auto Reply lama juga tidak berjalan), jadi aman untuk mencoba bot di nomor yang sudah dipakai pelanggan. Matikan mode tes bila sudah siap.</div>
+    <div class="field"><label>Nomor yang boleh dibalas</label>
+      <textarea class="input" id="sTestNumbers" maxlength="600" style="min-height:70px" placeholder="081234567890, 6281298765432"><%= testNumbers %></textarea>
+      <div class="hint">Pisahkan dengan koma, maksimal 20 nomor. Format 08..., 628..., atau +62... semuanya dikenali. Bila WhatsApp penguji tidak menampilkan nomornya ke bot (jarang terjadi), pesannya tidak dikenali di mode tes.</div></div>
+
+    <div class="card-head" style="margin-top:8px"><h3>Jika tidak ada aturan yang cocok</h3></div>
+    <div class="radio-cards" id="fbCards">
+      <label><input type="radio" name="fb" value="ai" <%= bot.fallback_mode === 'ai' ? 'checked' : '' %>><span><b>Jawab dengan AI</b><small>Pesan yang tidak cocok dijawab oleh kotak AI yang Anda tandai sebagai <i>Penjawab cadangan</i>. Posisi alur pelanggan tidak berubah.</small></span></label>
+      <label><input type="radio" name="fb" value="repeat" <%= bot.fallback_mode === 'repeat' ? 'checked' : '' %>><span><b>Ulangi menu</b><small>Kirim pesan "kurang paham" lalu tampilkan lagi pilihan pada tahap saat ini.</small></span></label>
+      <label><input type="radio" name="fb" value="text" <%= bot.fallback_mode === 'text' ? 'checked' : '' %>><span><b>Pesan saja</b><small>Hanya kirim pesan "kurang paham".</small></span></label>
+    </div>
+    <div class="field"><label>Pesan "kurang paham"</label><textarea class="input" id="sFbText" maxlength="500" style="min-height:70px"><%= bot.fallback_text || '' %></textarea></div>
+    <div class="two-col">
+      <div class="field"><label>Serahkan ke CS setelah tidak paham berturut-turut</label><input class="input" type="number" min="0" max="20" id="sMiss" value="<%= bot.miss_limit %>"><div class="hint">0 = tidak pernah menyerahkan. Tidak berlaku bila memakai AI.</div></div>
+    </div>
+
+    <div class="card-head" style="margin-top:8px"><h3>Penyerahan ke CS</h3></div>
+    <div class="field"><label>Pesan saat diserahkan ke CS</label><textarea class="input" id="sHand" maxlength="500" style="min-height:70px"><%= bot.handoff_text || '' %></textarea></div>
+    <div class="field"><label>Pesan penutup saat percakapan dikembalikan ke bot</label><textarea class="input" id="sRel" maxlength="500" style="min-height:70px"><%= bot.release_text || '' %></textarea></div>
+    <div class="two-col">
+      <div class="field"><label>Bot kembali menjawab otomatis setelah CS diam (jam)</label><input class="input" type="number" min="0" max="168" id="sHuman" value="<%= bot.human_return_hours %>"><div class="hint">0 = tidak otomatis, harus dikembalikan manual.</div></div>
+      <div class="field"><label>Reset ke menu awal setelah pelanggan diam (menit)</label><input class="input" type="number" min="1" max="1440" id="sIdle" value="<%= bot.idle_minutes %>"></div>
+    </div>
+    <div class="bt-help">Saat Anda atau CS membalas dari dashboard atau langsung dari HP, bot otomatis berhenti untuk percakapan itu. Bot yang aktif menggantikan menu <b>Auto Reply</b> pada device ini.</div>
+    <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)"><button class="btn btn-danger" id="delBot"><i data-lucide="trash-2"></i><span>Hapus bot ini</span></button></div>
+  </div>
+</div>
+
+<script type="application/json" id="botData"><%- JSON.stringify({ extra: extra, labels: labels.map(function (x) { return { name: x.name }; }), bot: bot, graph: graph, devId: devId, providers: providers, docs: docs, maxModels: maxModels, models: models, sources: sources.map(function (x) { return { id: x.id, name: x.name, sheet_title: x.sheet_title || '' }; }) }).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029') %></script>
+<script src="/assets/js/bot-editor.js?v=<%= cfg.VERSI %>"></script>
+<% } %>
+<% } %>
+<%- include('_bottom') %>

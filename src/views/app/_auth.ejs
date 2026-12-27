@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="<%= lang %>">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= t(title) %> · <%= cfg.APP_NAME %></title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/app.css?v=<%= cfg.VERSI %>">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <script src="/assets/js/lucide.min.js?v=<%= cfg.VERSI %>"></script>
+  <script src="/assets/js/ui.js?v=<%= cfg.VERSI %>"></script>
+</head>
+<body>
+<div class="auth">
+  <div class="auth-side">
+    <a class="brand" href="/" style="color:#fff;padding:0">
+      <span class="brand-mark" style="background:#fff"><svg width="19" height="19" viewBox="7 8 46 46" fill="none"><rect x="9" y="10" width="42" height="32" rx="10" fill="#0d1613"/><path d="M18 41 L13 51 L29 41 Z" fill="#0d1613" stroke="#0d1613" stroke-width="2" stroke-linejoin="round"/><path d="M33 15 L22 30 H30 L27 38 L39 22 H31 Z" fill="#23c48a" stroke="#23c48a" stroke-width="1.5" stroke-linejoin="round"/></svg></span>
+      <%= cfg.APP_NAME %>
+    </a>
+    <div>
+      <h2><%- t("WhatsApp otomatis,") %><br><%- t("cukup scan QR.") %></h2>
+      <p><%- t("Kirim teks, media, tombol, dan list. Pantau status terkirim, diterima, dan dibaca secara realtime.") %></p>
+      <div class="card" style="background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.1);box-shadow:none;max-width:360px;margin-top:26px;color:#fff">
+        <div class="row between"><span class="small" style="color:#b2c4bc"><%- t("Pesan tagihan #881") %></span><span class="ticks read"><%- t("✓✓ Dibaca") %></span></div>
+        <div class="meter" style="background:rgba(255,255,255,.1)"><i style="width:72%"></i></div>
+        <div class="small" style="color:#b2c4bc"><%- t("Broadcast promo · 72% dibaca") %></div>
+      </div>
+    </div>
+    <div class="small" style="color:#7f948b"><%= cfg.APP_NAME %> v<%= cfg.VERSI.replace('-en', '') %> · AGPL-3.0<% if (cfg.SOURCE_URL) { %> · <a href="<%= cfg.SOURCE_URL %>" target="_blank" rel="noopener" style="text-decoration:underline"><%- t("Kode sumber") %></a><% } %></div>
+  </div>
+  <div class="auth-main">
+    <div style="position:absolute;top:18px;right:20px"><%- include('../_lang') %></div>
+    <div class="auth-card">

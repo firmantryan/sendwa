@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="<%= lang %>">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= code %> · <%= cfg.APP_NAME %></title>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/app.css?v=<%= cfg.VERSI %>">
+</head>
+<body style="display:grid;place-items:center;min-height:100vh;text-align:center;padding:20px">
+  <div class="card" style="max-width:440px;padding:40px">
+    <div style="font-size:64px;font-weight:600;letter-spacing:-.04em;color:var(--mint-2)"><%= code %></div>
+    <h1 style="margin:6px 0 10px;font-size:24px"><%= t(message) %></h1>
+    <p class="muted"><%- t("Halaman yang Anda cari tidak tersedia atau terjadi kesalahan.") %></p>
+    <a class="btn btn-dark" href="/"><%- t("Kembali ke beranda") %></a>
+  </div>
+</body>
+</html>

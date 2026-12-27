@@ -1,0 +1,42 @@
+<%- include('_auth') %>
+      <h1><%- t("Siapkan SendWA") %></h1>
+      <p class="muted" style="margin:0 0 24px"><%- t("Buat akun admin untuk instalasi ini. Halaman ini hanya bisa dipakai satu kali.") %></p>
+      <form id="f" novalidate>
+        <div class="field"><label><%- t("Kode setup") %></label><input class="input mono" name="code" id="code" required autocomplete="off" maxlength="20" placeholder="A1B2C3D4E5" autofocus>
+          <div class="hint"><%- t("Ada di log aplikasi dan di berkas ") %><code><%= codeFile %></code><%- t(" pada server.") %></div></div>
+        <div class="field"><label><%- t("Nama lengkap") %></label><input class="input" name="name" required maxlength="100" autocomplete="name"></div>
+        <div class="field"><label>Email</label><input class="input" type="email" name="email" required autocomplete="email" placeholder="nama@email.com"></div>
+        <div class="field">
+          <label>Password</label>
+          <input class="input" type="password" name="password" id="pw" required autocomplete="new-password">
+          <ul class="pw-rules" id="rules">
+            <li data-r="len"><%- t("Minimal 8 karakter") %></li>
+            <li data-r="up"><%- t("Minimal 1 huruf besar") %></li>
+            <li data-r="sym"><%- t("Minimal 1 simbol, misalnya ! @ # $ %") %></li>
+          </ul>
+        </div>
+        <button class="btn btn-dark btn-block" id="go" style="padding:13px"><%- t("Buat akun admin") %></button>
+      </form>
+    </div>
+  </div>
+</div>
+<script>
+  UI.icons();
+  const f = document.getElementById('f'), pw = document.getElementById('pw'), rules = document.getElementById('rules');
+  const checks = (v) => ({ len: v.length >= 8, up: /[A-Z]/.test(v), sym: /[^A-Za-z0-9\s]/.test(v) });
+  function sync() {
+    const c = checks(pw.value);
+    rules.querySelectorAll('li').forEach(function (li) { li.classList.toggle('ok', c[li.dataset.r]); });
+    if (c.len && c.up && c.sym) rules.classList.remove('bad');
+  }
+  pw.addEventListener('input', sync); sync();
+  f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    const c = checks(pw.value);
+    if (!(c.len && c.up && c.sym)) { rules.classList.add('bad'); pw.focus(); return UI.toast(<%- tj("Password belum memenuhi syarat") %>, 'err'); }
+    const data = Object.fromEntries(new FormData(f));
+    UI.run(document.getElementById('go'), async () => { const r = await UI.api('POST', '/auth/setup', data); location.href = r.redirect || '/'; });
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 3306
+    ports:
+      # Hanya bisa diakses dari server ini; pasang reverse proxy (HTTPS) di depannya.
+      # Reachable from this machine only; put an HTTPS reverse proxy in front.
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-3000}:3000"
+    volumes:
+      - data:/app/data
+      - uploads:/app/public/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ${DB_NAME:-sendwa}
+      MARIADB_USER: ${DB_USER:-sendwa}
+      MARIADB_PASSWORD: ${DB_PASS:?Isi DB_PASS di .env / set DB_PASS in .env}
+      MARIADB_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  data:
+  uploads:
+  db:

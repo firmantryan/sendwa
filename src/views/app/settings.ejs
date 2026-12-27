@@ -1,0 +1,107 @@
+<%- include('_top') %>
+<style>
+  .st-row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+  .st-ic{width:44px;height:44px;border-radius:14px;background:var(--ink);color:#7fe0b0;display:grid;place-items:center;flex:none}
+  .st-kv{display:grid;grid-template-columns:140px 1fr;gap:8px 14px;font-size:14px}
+  .st-kv dt{color:var(--muted)} .st-kv dd{margin:0}
+  .qr-box{display:grid;place-items:center;padding:10px;background:#fff;border:1px solid var(--line);border-radius:16px}
+  .qr-box img{width:200px;height:200px;image-rendering:pixelated}
+  .secret{font-family:ui-monospace,Consolas,monospace;font-size:14px;letter-spacing:.08em;background:#f1f6f4;border-radius:10px;padding:10px 12px;word-break:break-all}
+  .rc-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+  .rc-grid code{background:#0d1613;color:#d8fbe9;border-radius:9px;padding:9px 10px;text-align:center;font-size:14px;letter-spacing:.06em}
+  .code-in{letter-spacing:.2em;font-size:20px;text-align:center}
+</style>
+
+<div class="card">
+  <div class="card-head"><h3>Akun</h3><button class="btn btn-light btn-sm" id="editAcc"><i data-lucide="pencil"></i><span>Ubah nama / password</span></button></div>
+  <dl class="st-kv">
+    <dt>Nama</dt><dd><%= me.name %></dd>
+    <dt>Email</dt><dd><%= me.email %></dd>
+    <dt>Metode masuk</dt><dd><%= me.has_password ? 'Email & password' : '' %><%- me.has_password && me.google_id ? ' + ' : '' %><%= me.google_id ? 'Google' : '' %></dd>
+    <dt>Terdaftar</dt><dd><%= new Date(me.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) %></dd>
+  </dl>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <div class="card-head"><h3>Keamanan</h3></div>
+  <div class="st-row">
+    <div class="row" style="gap:14px;align-items:flex-start;flex-wrap:nowrap">
+      <div class="st-ic"><i data-lucide="shield-check"></i></div>
+      <div>
+        <b>Verifikasi dua langkah (Google Authenticator)</b>
+        <div class="small muted" style="margin-top:4px;max-width:520px">Saat login, selain password Anda perlu memasukkan kode 6 digit dari aplikasi Google Authenticator di HP. Berlaku juga untuk login dengan Google.</div>
+        <div style="margin-top:8px"><span class="badge <%= me.totp_enabled ? 'b-green' : 'b-gray' %>"><%= me.totp_enabled ? 'Aktif' : 'Belum aktif' %></span>
+          <% if (me.totp_enabled) { %><span class="small muted" style="margin-left:8px">Kode pemulihan tersisa: <%= recoveryLeft %></span><% } %></div>
+      </div>
+    </div>
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <% if (me.totp_enabled) { %>
+        <button class="btn btn-light btn-sm" id="regen"><i data-lucide="refresh-cw"></i><span>Buat ulang kode pemulihan</span></button>
+        <button class="btn btn-danger btn-sm" id="off"><i data-lucide="shield-off"></i><span>Nonaktifkan</span></button>
+      <% } else { %>
+        <button class="btn btn-dark" id="on"><i data-lucide="shield-plus"></i><span>Aktifkan</span></button>
+      <% } %>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  function showCodes(codes) {
+    const list = codes.join('\n');
+    UI.modal({
+      title: 'Simpan kode pemulihan',
+      body: '<p style="margin:0 0 6px;color:var(--ink-2)">Jika HP Anda hilang, satu kode di bawah bisa dipakai sebagai pengganti kode Authenticator. <b>Setiap kode hanya berlaku sekali</b> dan tidak akan ditampilkan lagi.</p>' +
+        '<div class="rc-grid">' + codes.map((c) => '<code>' + UI.esc(c) + '</code>').join('') + '</div>',
+      actions: [
+        { label: '<i data-lucide="copy"></i> Salin semua', onClick: () => { UI.copy(list); } },
+        { label: 'Sudah saya simpan', cls: 'btn-dark', onClick: () => { location.reload(); } },
+      ],
+      onClose: () => { location.reload(); },
+    });
+  }
+  function askCode(title, text, okLabel, danger, run) {
+    UI.modal({
+      title,
+      body: '<p style="margin:0 0 12px;color:var(--ink-2)">' + text + '</p><div class="field"><label>Kode dari Authenticator atau kode pemulihan</label><input class="input code-in" id="cdIn" inputmode="numeric" autocomplete="one-time-code" maxlength="20" placeholder="123456" autofocus></div>',
+      actions: [{ label: 'Batal' }, { label: okLabel, cls: danger ? 'btn-danger' : 'btn-dark', onClick: (close, btn) => UI.run(btn, async () => { await run($('cdIn').value, close); }) }],
+    });
+  }
+  const me = { name: <%- JSON.stringify(me.name).replace(/</g, '\\u003c') %>, pw: <%= me.has_password ? 'true' : 'false' %> };
+  $('editAcc').onclick = () => UI.modal({
+    title: 'Ubah nama / password',
+    body: '<div class="field"><label>Nama</label><input class="input" id="aName" maxlength="100" value="' + UI.esc(me.name) + '"></div>' +
+      (me.pw ? '<div class="field"><label>Password saat ini</label><input class="input" type="password" id="aCur" autocomplete="current-password"></div>' : '') +
+      '<div class="field"><label>Password baru</label><input class="input" type="password" id="aNew" autocomplete="new-password"><div class="hint">Kosongkan bila tidak diganti. Minimal 8 karakter, 1 huruf besar, dan 1 simbol.</div></div>',
+    actions: [{ label: 'Batal' }, { label: 'Simpan', cls: 'btn-dark', onClick: (close, btn) => UI.run(btn, async () => {
+      await UI.api('PATCH', '/ajax/account', { name: $('aName').value, current_password: me.pw ? $('aCur').value : '', new_password: $('aNew').value });
+      close(); location.reload();
+    }) }],
+  });
+  const on = $('on');
+  if (on) on.onclick = () => UI.run(on, async () => {
+    const r = await UI.api('POST', '/ajax/2fa/setup');
+    UI.modal({
+      title: 'Aktifkan Google Authenticator',
+      body: '<ol style="margin:0 0 14px;padding-left:20px;display:grid;gap:6px;font-size:14px"><li>Pasang <b>Google Authenticator</b> di HP (Play Store atau App Store).</li><li>Pilih <b>Tambah kode → Pindai kode QR</b>, lalu arahkan ke gambar di bawah.</li><li>Masukkan kode 6 digit yang muncul untuk mengonfirmasi.</li></ol>' +
+        '<div class="qr-box"><img alt="Kode QR Authenticator" src="' + r.qr + '"></div>' +
+        '<div class="small muted" style="margin:12px 0 6px">Tidak bisa memindai? Masukkan kunci ini secara manual:</div><div class="secret">' + UI.esc(r.secret) + '</div>' +
+        '<div class="field" style="margin-top:14px"><label>Kode 6 digit</label><input class="input code-in" id="cdIn" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></div>',
+      actions: [{ label: 'Batal' }, { label: 'Aktifkan', cls: 'btn-dark', onClick: (close, btn) => UI.run(btn, async () => {
+        const v = await UI.api('POST', '/ajax/2fa/enable', { code: $('cdIn').value });
+        close(); showCodes(v.codes);
+      }) }],
+    });
+  });
+  const off = $('off');
+  if (off) off.onclick = () => askCode('Nonaktifkan verifikasi dua langkah', 'Masukkan kode untuk mengonfirmasi. Setelah dinonaktifkan, login hanya memakai password atau Google.', 'Nonaktifkan', true, async (code, close) => {
+    await UI.api('POST', '/ajax/2fa/disable', { code }); close(); location.reload();
+  });
+  const regen = $('regen');
+  if (regen) regen.onclick = () => askCode('Buat ulang kode pemulihan', 'Kode pemulihan lama akan dihapus dan diganti 8 kode baru.', 'Buat kode baru', false, async (code, close) => {
+    const v = await UI.api('POST', '/ajax/2fa/recovery', { code }); close(); showCodes(v.codes);
+  });
+})();
+</script>
+<%- include('_bottom') %>

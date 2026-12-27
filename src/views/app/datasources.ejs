@@ -1,0 +1,149 @@
+<%- include('_top') %>
+<% if (flash) { %>
+<div class="card" style="margin-bottom:16px;border-color:<%= flash.ok ? '#bfe9d3' : '#f3c4c6' %>;background:<%= flash.ok ? '#effaf4' : '#fff4f4' %>"><b><%= flash.msg %></b></div>
+<% } %>
+
+<div class="card" style="margin-bottom:16px">
+  <div class="card-head"><h3>Cara 1: Hubungkan akun Google</h3>
+    <% if (conn) { %><span class="badge">Terhubung</span><% } %></div>
+  <% if (!google_on) { %>
+    <div class="small muted">Fitur ini belum diaktifkan oleh admin server. Anda tetap bisa memakai Cara 2 (tempel link) di bawah.</div>
+  <% } else if (!conn) { %>
+    <div class="small" style="margin-bottom:12px">Login dengan Google, lalu pilih spreadsheet dari daftar. SendWA hanya bisa membaca file yang Anda pilih, bukan seluruh Drive. Data selalu terbaru dan tetap privat.</div>
+    <a class="btn btn-dark" href="/oauth/google/start"><i data-lucide="link-2"></i><span>Hubungkan Google</span></a>
+  <% } else { %>
+    <div class="row between" style="gap:12px;flex-wrap:wrap">
+      <div class="small">Akun: <b><%= conn.email || '(email tidak diketahui)' %></b></div>
+      <div class="row" style="gap:8px">
+        <% if (picker_on) { %><button class="btn btn-dark" id="btnPick"><i data-lucide="table-2"></i><span>Pilih spreadsheet</span></button><% } %>
+        <button class="btn btn-light" id="btnDisc">Putuskan</button>
+      </div>
+    </div>
+    <% if (!picker_on) { %><div class="hint" style="margin-top:8px">Pemilih file belum dikonfigurasi admin (GOOGLE_API_KEY dan GOOGLE_PROJECT_NUMBER).</div><% } %>
+  <% } %>
+</div>
+
+<div class="card" style="margin-bottom:16px">
+  <div class="card-head"><h3>Cara 2: Tempel link spreadsheet</h3></div>
+  <div class="small" style="margin-bottom:10px">Di Google Sheets klik <b>Bagikan</b>, ubah akses umum menjadi <b>Siapa saja yang memiliki link: Pelihat</b>, lalu salin link dan tempel di sini. Siapa pun yang tahu link bisa melihat isinya, jadi jangan dipakai untuk data rahasia.</div>
+  <div class="row" style="gap:8px;flex-wrap:wrap">
+    <input class="input" id="lnkName" placeholder="Nama (mis. Stok Toko)" maxlength="120" style="max-width:220px">
+    <input class="input" id="lnkUrl" placeholder="https://docs.google.com/spreadsheets/d/…" style="flex:1;min-width:220px">
+    <button class="btn btn-dark" id="btnLink">Tambah</button>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h3>Sumber data Anda</h3></div>
+  <div id="dsList"></div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <div class="card-head"><h3>Cara kerja dan tips</h3></div>
+  <ul class="small" style="margin:0;padding-left:18px;display:grid;gap:6px">
+    <li>Baris pertama spreadsheet adalah judul kolom (misalnya <i>Produk, Harga, Stok</i>). Baris berikutnya adalah datanya.</li>
+    <li>Saat pelanggan bertanya, AI membaca spreadsheet, mengambil baris yang cocok, lalu menjawab. Pilih sumber data ini di menu <a href="/bot" style="text-decoration:underline">Bot → AI</a>.</li>
+    <li>Data di-cache singkat agar cepat dan hemat kuota Google. Jeda bisa diatur per sumber (0 = selalu baca ulang).</li>
+    <li>Sampai 3.000 baris dan 30 kolom per tab. Tombol <b>Tes</b> menampilkan 5 baris pertama seperti yang dibaca SendWA.</li>
+  </ul>
+  <% if (google_on) { %><div class="hint" style="margin-top:10px">Admin: redirect URI Google Cloud harus <code><%= redirect_uri %></code></div><% } %>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const esc = UI.esc;
+  let sources = <%- JSON.stringify(sources).replace(/</g, '\\u003c') %>;
+  const botsUsing = <%- JSON.stringify(bots.filter(function (b) { return b.ai_source_id; }).map(function (b) { return { s: b.ai_source_id, n: b.name }; })).replace(/</g, '\\u003c') %>;
+  const STATUS = { ok: ['Terbaca', '#12a565'], error: ['Bermasalah', '#cf2f35'], new: ['Belum dites', '#7a8290'] };
+
+  function render() {
+    if (!sources.length) { $('dsList').innerHTML = '<div class="empty" style="padding:24px"><div class="ic"><i data-lucide="table-2"></i></div><b>Belum ada sumber data</b><div class="small" style="margin-top:4px">Hubungkan Google atau tempel link spreadsheet di atas.</div></div>'; UI.icons(); return; }
+    $('dsList').innerHTML = sources.map((s) => {
+      const st = STATUS[s.last_status] || STATUS.new;
+      const used = botsUsing.filter((b) => b.s === s.id).map((b) => b.n);
+      return '<div class="p-row" data-id="' + esc(s.id) + '" style="align-items:flex-start;flex-wrap:wrap;gap:10px">' +
+        '<div class="who"><div style="font-weight:600">' + esc(s.name) + (s.sheet_title ? ' <span class="muted small">· ' + esc(s.sheet_title) + '</span>' : '') + '</div>' +
+        '<div class="small muted">' + (s.kind === 'google_sheet' ? 'Akun Google' : 'Link') + ' · cache ' + s.cache_seconds + ' dtk' + (used.length ? ' · dipakai bot: ' + esc(used.join(', ')) : '') + '</div>' +
+        '<div class="small" style="color:' + st[1] + '">' + st[0] + (s.last_error ? ': ' + esc(s.last_error) : '') + '</div></div>' +
+        '<div class="row" style="gap:6px;flex-wrap:wrap">' +
+        '<button class="btn btn-light btn-sm" data-a="test">Tes</button>' +
+        '<button class="btn btn-light btn-sm" data-a="edit">Pengaturan</button>' +
+        (s.edit_url ? '<a class="btn btn-light btn-sm" target="_blank" rel="noopener" href="' + esc(s.edit_url) + '">Buka</a>' : '') +
+        '<button class="btn btn-light btn-sm" data-a="del" style="color:#cf2f35">Hapus</button></div></div>';
+    }).join('');
+    UI.icons();
+  }
+  render();
+
+  const find = (id) => sources.find((s) => s.id === id);
+  const upsert = (s) => { const i = sources.findIndex((x) => x.id === s.id); if (i >= 0) sources[i] = s; else sources.unshift(s); render(); };
+
+  $('dsList').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-a]'); if (!btn) return;
+    const id = btn.closest('.p-row').dataset.id; const s = find(id); const a = btn.dataset.a;
+    if (a === 'test') UI.run(btn, async () => {
+      try {
+        const r = await UI.api('POST', '/ajax/datasource/' + id + '/test');
+        const head = '<tr>' + r.headers.map((h) => '<th style="text-align:left;padding:4px 8px;border-bottom:1px solid var(--line)">' + esc(h) + '</th>').join('') + '</tr>';
+        const body = r.rows.map((row) => '<tr>' + row.map((c) => '<td style="padding:4px 8px;border-bottom:1px solid var(--line)">' + esc(c) + '</td>').join('') + '</tr>').join('');
+        UI.modal({ title: 'Hasil tes: ' + s.name, wide: true, body: '<div class="small" style="margin-bottom:8px">Terbaca <b>' + r.total + '</b> baris data. Menampilkan 5 baris pertama:</div><div style="overflow:auto"><table class="small" style="border-collapse:collapse">' + head + body + '</table></div>', actions: [{ label: 'Tutup', cls: 'btn-dark', onClick: (c) => c() }] });
+        s.last_status = 'ok'; s.last_error = null; render();
+      } catch (err) { s.last_status = 'error'; s.last_error = err.message; render(); throw err; }
+    });
+    if (a === 'del') {
+      if (!(await UI.confirm({ title: 'Hapus sumber data', text: 'Bot yang memakai sumber ini tidak lagi membaca spreadsheet. Spreadsheet di Google tidak ikut terhapus.', ok: 'Hapus', danger: true }))) return;
+      UI.run(btn, async () => { await UI.api('DELETE', '/ajax/datasource/' + id); sources = sources.filter((x) => x.id !== id); render(); UI.toast('Sumber data dihapus'); });
+    }
+    if (a === 'edit') editDialog(s);
+  });
+
+  async function editDialog(s) {
+    let tabs = [];
+    if (s.kind === 'google_sheet') { try { tabs = (await UI.api('GET', '/ajax/datasource/' + s.id + '/tabs')).tabs; } catch (err) { UI.toast(err.message, 'err'); } }
+    const body = '<div class="field"><label>Nama</label><input class="input" id="eName" maxlength="120" value="' + esc(s.name) + '"></div>' +
+      (tabs.length ? '<div class="field"><label>Tab (lembar)</label><select class="input" id="eTab">' + tabs.map((t) => '<option ' + (t === s.sheet_title ? 'selected' : '') + '>' + esc(t) + '</option>').join('') + '</select></div>' : '') +
+      '<div class="field"><label>Lama cache (detik)</label><input class="input" id="eCache" type="number" min="0" max="3600" value="' + s.cache_seconds + '"><div class="hint">0 = selalu baca ulang tiap pertanyaan (paling akurat, sedikit lebih lambat). Disarankan 30.</div></div>';
+    UI.modal({ title: 'Pengaturan sumber data', body, actions: [
+      { label: 'Batal', cls: 'btn-light', onClick: (c) => c() },
+      { label: 'Simpan', cls: 'btn-dark', onClick: async (c, b) => UI.run(b, async () => {
+        const d = { name: $('eName').value, cache_seconds: $('eCache').value };
+        if ($('eTab')) d.sheet_title = $('eTab').value;
+        upsert((await UI.api('PATCH', '/ajax/datasource/' + s.id, d)).source); UI.toast('Disimpan'); c();
+      }) },
+    ] });
+  }
+
+  $('btnLink').addEventListener('click', (e) => UI.run(e.currentTarget, async () => {
+    const r = await UI.api('POST', '/ajax/datasource/link', { name: $('lnkName').value, url: $('lnkUrl').value });
+    upsert(r.source); $('lnkUrl').value = ''; $('lnkName').value = ''; UI.toast('Spreadsheet berhasil dibaca dan ditambahkan');
+  }));
+
+  if ($('btnDisc')) $('btnDisc').addEventListener('click', async (e) => {
+    if (!(await UI.confirm({ title: 'Putuskan akun Google', text: 'Semua sumber data dari akun Google akan dihapus dan akses SendWA dicabut. Spreadsheet Anda tidak berubah.', ok: 'Putuskan', danger: true }))) return;
+    UI.run(e.currentTarget, async () => { await UI.api('POST', '/ajax/google/disconnect'); location.reload(); });
+  });
+
+  // ---- Google Picker ----
+  let pickerLoaded = null;
+  const loadScript = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.async = true; s.onload = ok; s.onerror = () => no(new Error('Gagal memuat Google Picker. Periksa koneksi internet.')); document.head.appendChild(s); });
+  function ensurePicker() {
+    if (!pickerLoaded) pickerLoaded = loadScript('https://apis.google.com/js/api.js').then(() => new Promise((ok) => gapi.load('picker', ok)));
+    return pickerLoaded;
+  }
+  if ($('btnPick')) $('btnPick').addEventListener('click', (e) => UI.run(e.currentTarget, async () => {
+    const [cfg] = await Promise.all([UI.api('GET', '/ajax/google/picker'), ensurePicker()]);
+    const view = new google.picker.DocsView(google.picker.ViewId.SPREADSHEETS).setMode(google.picker.DocsViewMode.LIST);
+    const picker = new google.picker.PickerBuilder()
+      .addView(view).setOAuthToken(cfg.token).setDeveloperKey(cfg.apiKey).setAppId(cfg.appId).setLocale('id')
+      .setCallback(async (data) => {
+        if (data.action !== google.picker.Action.PICKED) return;
+        const doc = data.docs[0];
+        try {
+          const r = await UI.api('POST', '/ajax/datasource/google', { file_id: doc.id, name: doc.name });
+          upsert(r.source); UI.toast('Spreadsheet ditambahkan. Atur tab dan cache lewat tombol Pengaturan.');
+        } catch (err) { UI.toast(err.message, 'err'); }
+      }).build();
+    picker.setVisible(true);
+  }));
+</script>
+<%- include('_bottom') %>

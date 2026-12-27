@@ -1,0 +1,1327 @@
+<!doctype html>
+<html lang="<%= lang %>">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %> · <%= cfg.APP_NAME %></title>
+  <meta name="description" content="Dokumentasi REST API <%= cfg.APP_NAME %>: kirim pesan WhatsApp teks, gambar, dokumen, tombol, list, pantau status dibaca, dan terima pesan masuk lewat webhook.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/app.css?v=<%= cfg.VERSI %>">
+  <link rel="stylesheet" href="/assets/css/docs.css?v=<%= cfg.VERSI %>">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <script src="/assets/js/lucide.min.js?v=<%= cfg.VERSI %>"></script>
+</head>
+<body>
+<header class="dx-top">
+  <div class="in">
+    <button class="btn btn-light btn-icon dx-menu" id="dxMenu" aria-label="Menu"><i data-lucide="menu"></i></button>
+    <a class="brand" href="/">
+      <span class="brand-mark"><svg width="19" height="19" viewBox="7 8 46 46" fill="none"><rect x="9" y="10" width="42" height="32" rx="10" fill="#ffffff"/><path d="M18 41 L13 51 L29 41 Z" fill="#ffffff" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/><path d="M33 15 L22 30 H30 L27 38 L39 22 H31 Z" fill="#23c48a" stroke="#23c48a" stroke-width="1.5" stroke-linejoin="round"/></svg></span>
+      <%= cfg.APP_NAME %>
+    </a>
+    <span class="tag">API v1</span>
+    <span class="sp"></span>
+    <% if (user) { %>
+      <a class="btn btn-light btn-sm" href="/developer"><i data-lucide="key-round"></i><span>API key</span></a>
+      <a class="btn btn-dark btn-sm" href="/">Dashboard</a>
+    <% } else { %>
+      <a class="btn btn-dark btn-sm" href="/login">Masuk</a>
+    <% } %>
+  </div>
+</header>
+
+<div class="dx">
+  <nav class="dx-nav" id="dxNav">
+    <input class="dx-search" id="dxSearch" placeholder="Cari di dokumentasi…" autocomplete="off">
+    <h6>Mulai</h6>
+    <a href="#pengantar">Pengantar</a>
+    <a href="#mulai-cepat">Mulai cepat</a>
+    <a href="#autentikasi">Autentikasi</a>
+    <a href="#respons">Format respons &amp; error</a>
+    <h6>Integrasi n8n</h6>
+    <a href="#n8n">Pengantar n8n</a>
+    <a href="#n8n-node">★ Node SendWA (tanpa kode)</a>
+    <a href="#n8n-key">· 1. Simpan API key</a>
+    <a href="#n8n-kirim">· 2. Kirim pesan teks</a>
+    <a href="#n8n-media">· 3. Gambar, dokumen, tombol</a>
+    <a href="#n8n-terima">· 4. Terima pesan (Webhook)</a>
+    <a href="#n8n-bot">· 5. Bot balas otomatis</a>
+    <a href="#n8n-tombol">· 6. Klik tombol &amp; list</a>
+    <a href="#n8n-status">· 7. Status centang</a>
+    <a href="#n8n-massal">· 8. Kirim ke banyak nomor</a>
+    <a href="#n8n-aman">· 9. Keamanan webhook</a>
+    <a href="#n8n-contoh">· 10. Workflow siap import</a>
+    <a href="#n8n-masalah">· 11. Pemecahan masalah</a>
+    <h6>Pesan</h6>
+    <a href="#kirim">Kirim pesan</a>
+    <a href="#t-text">· Teks</a>
+    <a href="#t-media">· Gambar, video, dokumen, audio</a>
+    <a href="#t-location">· Lokasi</a>
+    <a href="#t-buttons">· Tombol</a>
+    <a href="#t-list">· List</a>
+    <a href="#t-poll">· Poll</a>
+    <a href="#media">Unggah file</a>
+    <a href="#status">Status &amp; centang dibaca</a>
+    <a href="#masuk">Pesan masuk</a>
+    <a href="#read">Tandai dibaca</a>
+    <a href="#aksi">Reaksi, hapus &amp; teruskan</a>
+    <a href="#chats">Daftar chat</a>
+    <a href="#grup">Grup</a>
+    <a href="#community">Community</a>
+    <h6>Lainnya</h6>
+    <a href="#devices">Device</a>
+    <a href="#check">Cek nomor WhatsApp</a>
+    <a href="#webhook">Webhook</a>
+    <a href="#batas">Batas</a>
+    <a href="#praktik">Praktik terbaik</a>
+  </nav>
+
+  <main class="dx-main" id="dxMain">
+
+<section id="pengantar">
+  <h1>Dokumentasi API</h1>
+  <p class="lead">Kirim dan terima pesan WhatsApp dari aplikasi Anda sendiri lewat REST API. Teks, gambar, video, dokumen, voice note, lokasi, tombol, dan list. Status terkirim, diterima, dan dibaca bisa dipantau lewat API atau webhook.</p>
+  <table>
+    <tr><th>Base URL</th><td><code><%= base %></code></td></tr>
+    <tr><th>Format</th><td>JSON (<code>Content-Type: application/json</code>). Kecuali unggah file: <code>multipart/form-data</code></td></tr>
+    <tr><th>Autentikasi</th><td>Header <code>X-API-Key</code></td></tr>
+    <tr><th>Zona waktu</th><td>Semua waktu pada respons memakai zona waktu aplikasi, yaitu <code>UTC<%= cfg.UTC_OFFSET %></code>, kecuali <code>timestamp</code> webhook yang berformat ISO 8601 UTC</td></tr>
+  </table>
+  <div class="note"><b>Pengguna n8n?</b> Langsung ke <a href="#n8n" style="color:var(--green);font-weight:600">panduan integrasi n8n</a>: ada workflow siap import (kirim pesan, bot balas otomatis, tombol).</div>
+  <div class="note info"><b>Cara kerja singkat.</b> Request kirim pesan tidak langsung mengirim ke WhatsApp. Pesan masuk ke antrean (<code>status: queued</code>), lalu dikirim satu per satu dengan jeda acak agar nomor Anda lebih aman. Pantau hasilnya lewat <a href="#status" style="color:var(--green);font-weight:600">GET /messages/:id</a> atau <a href="#webhook" style="color:var(--green);font-weight:600">webhook</a>.</div>
+</section>
+
+<section id="mulai-cepat">
+  <h2>Mulai cepat</h2>
+  <ol class="steps">
+    <li><b>Hubungkan nomor.</b> Buka menu <b>Device</b>, lalu scan QR dengan WhatsApp di HP (Perangkat tertaut). Tunggu status <span class="badge-s">connected</span>.</li>
+    <li><b>Ambil <code>device_id</code>.</b> Salin dari halaman Device, atau panggil <code>GET /devices</code>.</li>
+    <li><b>Buat API key.</b> Menu <b>Developer → Buat key</b>. Key hanya tampil sekali, simpan di tempat aman.</li>
+    <li><b>Kirim pesan pertama.</b> Jalankan contoh di bawah.</li>
+  </ol>
+
+  <div class="ex" data-ex>
+    <pre class="code-block" data-lang="cURL">curl -X POST <%= base %>/messages \
+  -H "X-API-Key: wk_xxxxxxxxxxxxxxxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "device_id": "DEVICE_ID",
+    "to": "081234567890",
+    "type": "text",
+    "text": "Halo! Ini pesan pertama dari API."
+  }'</pre>
+    <pre class="code-block" data-lang="Node.js">const res = await fetch('<%= base %>/messages', {
+  method: 'POST',
+  headers: { 'X-API-Key': process.env.WA_API_KEY, 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    device_id: 'DEVICE_ID',
+    to: '081234567890',
+    type: 'text',
+    text: 'Halo! Ini pesan pertama dari API.',
+  }),
+});
+const json = await res.json();
+console.log(json); // { ok: true, data: { id: '...', status: 'queued', ... } }</pre>
+    <pre class="code-block" data-lang="PHP">&lt;?php
+$ch = curl_init('<%= base %>/messages');
+curl_setopt_array($ch, [
+  CURLOPT_POST => true,
+  CURLOPT_RETURNTRANSFER => true,
+  CURLOPT_HTTPHEADER => ['X-API-Key: ' . getenv('WA_API_KEY'), 'Content-Type: application/json'],
+  CURLOPT_POSTFIELDS => json_encode([
+    'device_id' => 'DEVICE_ID',
+    'to' => '081234567890',
+    'type' => 'text',
+    'text' => 'Halo! Ini pesan pertama dari API.',
+  ]),
+]);
+$response = curl_exec($ch);
+echo $response;</pre>
+    <pre class="code-block" data-lang="Python">import os, requests
+
+r = requests.post(
+    "<%= base %>/messages",
+    headers={"X-API-Key": os.environ["WA_API_KEY"]},
+    json={
+        "device_id": "DEVICE_ID",
+        "to": "081234567890",
+        "type": "text",
+        "text": "Halo! Ini pesan pertama dari API.",
+    },
+    timeout=15,
+)
+print(r.json())</pre>
+  </div>
+  <p>Respons berhasil (HTTP <code>201</code>):</p>
+  <div class="ex" data-ex><pre class="code-block" data-lang="JSON">{
+  "ok": true,
+  "data": {
+    "id": "9c1e4f0a-2b7d-4c1a-8e3f-5a6b7c8d9e0f",
+    "wa_message_id": "3EB0A1B2C3D4E5F6A7B8",
+    "status": "queued",
+    "to": "6281234567890",
+    "type": "text"
+  }
+}</pre></div>
+</section>
+
+<section id="autentikasi">
+  <h2>Autentikasi</h2>
+  <p>Sertakan API key pada setiap request lewat header <code>X-API-Key</code>. Untuk pengujian cepat di browser, key juga diterima lewat query <code>?api_key=</code>, tetapi <b>jangan dipakai di produksi</b> karena key bisa tercatat di log server.</p>
+  <div class="ex" data-ex><pre class="code-block" data-lang="Header">X-API-Key: wk_xxxxxxxxxxxxxxxx</pre></div>
+  <ul>
+    <li>Satu akun boleh punya banyak key (misalnya satu key per aplikasi). Key bisa dicabut kapan saja dari menu Developer.</li>
+    <li>Key disimpan dalam bentuk hash. Kami tidak bisa menampilkannya lagi. Bila hilang, buat key baru.</li>
+    <li>Jangan taruh key di kode front-end (JavaScript browser atau aplikasi mobile). Panggil API dari server Anda.</li>
+  </ul>
+</section>
+
+<section id="respons">
+  <h2>Format respons &amp; kode error</h2>
+  <p>Semua respons berupa JSON. Berhasil: <code>{ "ok": true, "data": ... }</code>. Gagal: <code>{ "ok": false, "error": "pesan penjelasan" }</code>.</p>
+  <table>
+    <tr><th>HTTP</th><th>Artinya</th><th>Penyebab umum</th></tr>
+    <tr><td>200 / 201</td><td>Berhasil</td><td>201 untuk data baru (pesan, file).</td></tr>
+    <tr><td>401</td><td>Tidak terautentikasi</td><td>Header <code>X-API-Key</code> kosong atau key tidak valid/dicabut.</td></tr>
+    <tr><td>403</td><td>Tidak diizinkan</td><td>Akun pemilik key dinonaktifkan.</td></tr>
+    <tr><td>404</td><td>Tidak ditemukan</td><td><code>device_id</code> atau id pesan salah, atau milik akun lain.</td></tr>
+    <tr><td>409</td><td>Konflik status</td><td>Device belum terhubung (belum scan QR atau terputus).</td></tr>
+    <tr><td>422</td><td>Data tidak valid</td><td>Parameter kurang atau salah format. Pesan <code>error</code> menyebut kolom yang bermasalah.</td></tr>
+    <tr><td>429</td><td>Terlalu banyak</td><td>Lebih dari 120 request per menit per key, atau batas kirim per nomor (anti-flood) tercapai.</td></tr>
+    <tr><td>500</td><td>Kesalahan server</td><td>Coba ulang beberapa saat lagi. Jika terus terjadi, hubungi kami.</td></tr>
+  </table>
+  <div class="ex" data-ex><pre class="code-block" data-lang="Contoh error">{ "ok": false, "error": "Nomor tujuan (to) tidak valid" }</pre></div>
+</section>
+
+
+
+<section id="n8n">
+  <h2>Integrasi n8n</h2>
+  <p class="lead">Panduan lengkap memakai <%= cfg.APP_NAME %> di <b>n8n</b>: kirim pesan dari workflow, terima balasan pelanggan sebagai trigger, dan bangun bot balas otomatis. Semuanya memakai node bawaan n8n (<b>HTTP Request</b> dan <b>Webhook</b>), jadi tidak perlu instal community node.</p>
+  <div class="note info"><b>Siap dipakai.</b> Di bagian bawah ada 3 workflow yang bisa Anda <b>copy lalu paste langsung ke kanvas n8n</b> (Ctrl+V). Ganti API key dan device ID, selesai.</div>
+  <h3>Yang perlu disiapkan</h3>
+  <table>
+    <tr><th>Data</th><th>Dapat dari mana</th></tr>
+    <tr><td><b>API key</b></td><td>Dashboard → <b>Developer → Buat key</b> (diawali <code>wk_</code>, tampil sekali).</td></tr>
+    <tr><td><b>Device ID</b></td><td>Dashboard → <b>Device</b> (salin ID nomor yang sudah <span class="badge-s">connected</span>), atau <code>GET /devices</code>.</td></tr>
+    <tr><td><b>Base URL</b></td><td><code><%= base %></code></td></tr>
+    <tr><td><b>n8n</b></td><td>n8n Cloud, atau self-hosted (Docker/VPS). Untuk <b>menerima</b> pesan, n8n Anda harus bisa diakses dari internet (HTTPS).</td></tr>
+  </table>
+  <h3>Gambaran alur</h3>
+  <table>
+    <tr><th>Arah</th><th>Node n8n</th><th>Endpoint</th></tr>
+    <tr><td>Kirim pesan dari n8n</td><td>HTTP Request</td><td><code>POST /messages</code></td></tr>
+    <tr><td>Terima pesan masuk di n8n</td><td>Webhook (trigger)</td><td>Webhook diatur di Developer → URL dari n8n</td></tr>
+    <tr><td>Pantau centang terkirim/dibaca</td><td>Webhook (trigger)</td><td>Event <code>message.status</code></td></tr>
+  </table>
+</section>
+
+<section id="n8n-node">
+  <h2>Node SendWA untuk n8n (tanpa kode)</h2>
+  <p>Cara termudah memakai SendWA di n8n <b>self-hosted</b>: pasang node komunitas <code>n8n-nodes-sendwa</code>. Anda tinggal memilih nomor, mengisi tujuan dan pesan, tanpa menulis JSON atau HTTP Request.</p>
+  <h3>Pasang</h3>
+  <ol>
+    <li>Di n8n buka <b>Settings → Community Nodes → Install</b>.</li>
+    <li>Isi nama paket <code>n8n-nodes-sendwa</code>, centang peringatan, klik <b>Install</b>.</li>
+    <li>Cari <b>SendWA</b> dan <b>SendWA Trigger</b> di daftar node.</li>
+  </ol>
+  <h3>Credential</h3>
+  <p>Buat credential <b>SendWA API</b>: <b>Base URL</b> <code><%= cfg.APP_URL %></code> dan <b>API Key</b> dari menu Developer. Klik Test untuk memastikan koneksi.</p>
+  <h3>Node SendWA (aksi)</h3>
+  <ul>
+    <li><b>Message → Send</b>: teks, gambar, video, dokumen, audio/voice note, lokasi, tombol, list. Media bisa dari URL atau file biner node sebelumnya (diunggah otomatis).</li>
+    <li><b>Message → Get Status</b> dan <b>Mark as Read</b>.</li>
+    <li><b>Device → Get Many</b> dan <b>Contact → Check Number</b>.</li>
+  </ul>
+  <h3>Node SendWA Trigger</h3>
+  <p>Memulai workflow saat pesan masuk, status centang berubah, atau koneksi berubah. Webhook didaftarkan otomatis ke SendWA saat workflow <b>diaktifkan</b> dan dihapus saat dinonaktifkan, jadi Anda tidak perlu menyalin URL. Tanda tangan <code>X-Signature</code> diverifikasi otomatis.</p>
+  <div class="note">Data trigger berbentuk datar: pakai <code>{{ $json.from }}</code> dan <code>{{ $json.body }}</code>, bukan <code>$json.body.from</code> seperti pada node Webhook biasa. n8n Cloud hanya menerima node terverifikasi, jadi node ini untuk n8n self-hosted. Tombol dan list masih eksperimental.</div>
+</section>
+
+<section id="n8n-key">
+  <h2>1. Simpan API key di Credentials</h2>
+  <p>Jangan tempel API key di tiap node. Simpan sekali sebagai credential agar aman dan mudah diganti.</p>
+  <ol class="steps">
+    <li>Di n8n buka <b>Credentials → Create credential</b>, cari <b>Header Auth</b>.</li>
+    <li>Isi <b>Name</b>: <code>X-API-Key</code> dan <b>Value</b>: API key Anda (<code>wk_...</code>).</li>
+    <li>Beri nama credential, misalnya <code>SendWA</code>, lalu <b>Save</b>.</li>
+  </ol>
+  <div class="note">Tips: simpan <code>device_id</code> di node <b>Edit Fields (Set)</b> di awal workflow, atau di <b>Variables</b> n8n (<code>{{ $vars.WA_DEVICE }}</code>), supaya cukup diganti di satu tempat.</div>
+</section>
+
+<section id="n8n-kirim">
+  <h2>2. Kirim pesan teks</h2>
+  <p>Tambahkan node <b>HTTP Request</b> dengan pengaturan berikut:</p>
+  <table>
+    <tr><th>Kolom di node</th><th>Isi</th></tr>
+    <tr><td>Method</td><td><code>POST</code></td></tr>
+    <tr><td>URL</td><td><code><%= base %>/messages</code></td></tr>
+    <tr><td>Authentication</td><td><b>Generic Credential Type</b> → <b>Header Auth</b> → pilih credential <code>SendWA</code></td></tr>
+    <tr><td>Send Body</td><td>aktif (ON)</td></tr>
+    <tr><td>Body Content Type</td><td><code>JSON</code></td></tr>
+    <tr><td>Specify Body</td><td><b>Using JSON</b></td></tr>
+  </table>
+  <p>Isi kolom <b>JSON</b> (mode Fixed) seperti ini. Bagian <code>{{ ... }}</code> adalah expression n8n, jadi data dari node sebelumnya bisa langsung dipakai:</p>
+<div class="ex" data-ex><pre class="code-block" data-lang="JSON (Body)">{
+  "device_id": "DEVICE_ID",
+  "to": "{{ $json.nomor_hp }}",
+  "type": "text",
+  "text": "Halo {{ $json.nama }}, pesanan Anda #{{ $json.order_id }} sudah dikirim.",
+  "queue_if_offline": true
+}</pre></div>
+  <div class="note"><b>Teks ada tanda kutip atau baris baru?</b> Pakai JSON.stringify agar aman. Pilih tab <b>Expression</b> pada kolom JSON lalu isi: <code>{{ JSON.stringify({ device_id: 'DEVICE_ID', to: $json.nomor_hp, type: 'text', text: $json.pesan }) }}</code></div>
+  <h3>Hasilnya</h3>
+  <p>API membalas <code>201</code> dengan <code>data.id</code> (ID pesan) dan <code>status: "queued"</code>. Pesan masuk antrean lalu dikirim dengan jeda acak. Pakai <code>{{ $json.data.id }}</code> di node berikutnya bila ingin mencatat atau mengecek statusnya.</p>
+  <ul>
+    <li><code>to</code> menerima <code>0812...</code>, <code>62812...</code>, atau <code>+62 812-...</code>. Kolom nomor dari Google Sheets/Airtable bisa dipakai apa adanya.</li>
+    <li><code>queue_if_offline: true</code> membuat pesan tetap diantre saat device sedang terputus (dikirim ketika tersambung lagi), sehingga workflow tidak error.</li>
+  </ul>
+</section>
+
+<section id="n8n-media">
+  <h2>3. Kirim gambar, dokumen, tombol, dan list</h2>
+  <p>Cara kerjanya sama. Hanya isi JSON-nya yang berbeda. Parameter lengkap ada di bagian <a href="#kirim" style="color:var(--green);font-weight:600">Kirim pesan</a>.</p>
+<div class="ex" data-ex><pre class="code-block" data-lang="Gambar (URL)">{
+  "device_id": "DEVICE_ID",
+  "to": "{{ $json.nomor_hp }}",
+  "type": "image",
+  "media_url": "{{ $json.url_gambar }}",
+  "text": "Promo akhir tahun, diskon 30%!"
+}</pre><pre class="code-block" data-lang="Dokumen (PDF)">{
+  "device_id": "DEVICE_ID",
+  "to": "{{ $json.nomor_hp }}",
+  "type": "document",
+  "media_url": "{{ $json.url_pdf }}",
+  "filename": "Invoice-{{ $json.order_id }}.pdf",
+  "text": "Berikut tagihan Anda."
+}</pre><pre class="code-block" data-lang="Tombol">{
+  "device_id": "DEVICE_ID",
+  "to": "{{ $json.nomor_hp }}",
+  "type": "buttons",
+  "text": "Pesanan #{{ $json.order_id }} siap diambil. Konfirmasi kedatangan Anda?",
+  "footer": "Toko Contoh",
+  "buttons": [
+    { "type": "reply", "label": "Saya datang", "value": "datang_{{ $json.order_id }}" },
+    { "type": "reply", "label": "Jadwalkan ulang", "value": "ulang_{{ $json.order_id }}" }
+  ]
+}</pre><pre class="code-block" data-lang="List">{
+  "device_id": "DEVICE_ID",
+  "to": "{{ $json.nomor_hp }}",
+  "type": "list",
+  "text": "Silakan pilih layanan",
+  "button_text": "Lihat layanan",
+  "sections": [
+    { "title": "Layanan", "rows": [
+      { "id": "servis", "title": "Servis rutin", "description": "Pengecekan berkala" },
+      { "id": "gigi", "title": "Dokter Gigi", "description": "Konsultasi dan perawatan" }
+    ] }
+  ]
+}</pre></div>
+  <h3>File dari n8n (bukan URL)</h3>
+  <p>Bila file ada di n8n sebagai data biner (hasil node <b>Read/Write Files</b>, <b>Google Drive</b>, <b>HTTP Request</b> unduh file, dsb.), unggah dulu ke <code>/media</code> untuk mendapat <code>media_url</code>:</p>
+  <ol class="steps">
+    <li>Node <b>HTTP Request</b> ke <code><%= base %>/media</code>, Method <code>POST</code>, credential <code>SendWA</code>.</li>
+    <li><b>Send Body</b> ON, <b>Body Content Type</b>: <code>Form-Data</code>.</li>
+    <li>Tambah parameter: <b>Parameter Type</b> = <code>n8n Binary File</code>, <b>Name</b> = <code>file</code>, <b>Input Data Field Name</b> = <code>data</code> (nama properti biner dari node sebelumnya).</li>
+    <li>Node kirim pesan berikutnya memakai <code>{{ $json.data.media_url }}</code> sebagai <code>media_url</code>.</li>
+  </ol>
+  <div class="note"><b>Tombol &amp; list</b> memakai fitur tidak resmi WhatsApp. Bila gagal, status pesan menjadi <code>failed</code> dengan alasannya (lihat menu Riwayat). Ukuran file maksimal 16 MB.</div>
+</section>
+
+<section id="n8n-terima">
+  <h2>4. Terima pesan masuk (Webhook trigger)</h2>
+  <p>Agar workflow n8n jalan setiap ada pelanggan membalas, pasang node <b>Webhook</b> sebagai trigger lalu daftarkan URL-nya di dashboard.</p>
+  <ol class="steps">
+    <li>Di n8n tambah node <b>Webhook</b>. Set <b>HTTP Method</b> = <code>POST</code>, <b>Path</b> = misalnya <code>wa-masuk</code> (lebih aman pakai teks acak panjang, mis. <code>wa-k9x2p7qh4v</code>). <b>Respond</b> biarkan <i>Immediately</i>.</li>
+    <li>Di panel node, buka tab <b>Production URL</b> lalu salin. Bentuknya <code>https://n8n-anda.com/webhook/wa-masuk</code>.</li>
+    <li>Di dashboard buka <b>Developer → Tambah webhook</b>: pilih device, tempel URL tadi, centang event <code>message.in</code> (tambah <code>message.status</code> bila ingin memantau centang).</li>
+    <li>Klik tombol <b>Tes</b> di daftar webhook. Di n8n klik <b>Listen for test event</b> terlebih dulu, dan gunakan <b>Test URL</b> (<code>/webhook-test/...</code>) saat uji coba, lalu ganti ke Production URL setelah workflow selesai.</li>
+    <li>Terakhir <b>aktifkan workflow</b> (toggle <b>Active</b> di pojok kanan atas). Production URL hanya hidup saat workflow aktif.</li>
+  </ol>
+  <h3>Mengakses data pesan di n8n</h3>
+  <p>Data dari <%= cfg.APP_NAME %> ada di <code>$json.body</code>. Contoh yang paling sering dipakai:</p>
+  <table>
+    <tr><th>Expression</th><th>Isi</th></tr>
+    <tr><td><code>{{ $json.body.event }}</code></td><td><code>message.in</code>, <code>message.status</code>, atau <code>connection</code></td></tr>
+    <tr><td><code>{{ $json.body.from }}</code></td><td>Nomor pengirim (<code>6281234567890</code>), langsung bisa dipakai sebagai <code>to</code> untuk membalas</td></tr>
+    <tr><td><code>{{ $json.body.name }}</code></td><td>Nama kontak di WhatsApp</td></tr>
+    <tr><td><code>{{ $json.body.body }}</code></td><td>Isi pesan teks</td></tr>
+    <tr><td><code>{{ $json.body.type }}</code></td><td><code>text</code>, <code>image</code>, <code>document</code>, <code>audio</code>, <code>location</code>, <code>button_reply</code>, <code>list_reply</code></td></tr>
+    <tr><td><code>{{ $json.body.button_id }}</code></td><td>ID tombol/baris list yang dipilih pelanggan</td></tr>
+    <tr><td><code>{{ $json.body.media_url }}</code></td><td>URL gambar/dokumen/audio dari pelanggan (bisa diunduh node HTTP Request)</td></tr>
+    <tr><td><code>{{ $json.body.device_id }}</code></td><td>Device yang menerima. Pakai ini agar balasan keluar dari nomor yang sama</td></tr>
+    <tr><td><code>{{ $json.body.is_group }}</code> / <code>chat</code></td><td>Penanda grup, dan ID grup untuk membalas ke grup</td></tr>
+  </table>
+  <div class="note info"><b>Selalu saring dulu.</b> Webhook juga mengirim event lain (status centang, koneksi). Letakkan node <b>IF</b> atau <b>Switch</b> tepat setelah Webhook: lanjutkan hanya bila <code>{{ $json.body.event }}</code> sama dengan <code>message.in</code>.</div>
+  <h3>Kendala umum di n8n</h3>
+  <ul>
+    <li><b>URL webhook "localhost" ditolak.</b> n8n self-hosted perlu tahu alamat publiknya. Set variabel lingkungan <code>WEBHOOK_URL=https://n8n-anda.com/</code> (di Docker: tambahkan di <code>environment</code>), lalu restart. Tanpa ini n8n menampilkan URL <code>localhost</code> yang tidak bisa dijangkau.</li>
+    <li><b>n8n di belakang Nginx/aaPanel.</b> Pastikan reverse proxy meneruskan ke port n8n (default 5678) dan mendukung WebSocket.</li>
+    <li><b>Hanya menerima di Test URL.</b> Artinya workflow belum <b>Active</b>, atau URL yang didaftarkan masih <code>/webhook-test/</code>.</li>
+    <li><b>Balas dalam 10 detik.</b> Dengan <b>Respond: Immediately</b>, n8n langsung menjawab 200 dan memproses workflow di belakang. Jangan ubah ke "When last node finishes" bila workflow lama (misalnya memanggil AI).</li>
+  </ul>
+</section>
+
+<section id="n8n-bot">
+  <h2>5. Contoh: bot balas otomatis</h2>
+  <p>Alur paling dasar: pelanggan kirim pesan, n8n membalas lewat nomor yang sama.</p>
+  <ol class="steps">
+    <li><b>Webhook</b> menerima <code>message.in</code>.</li>
+    <li><b>IF</b> menyaring: event <code>message.in</code>, tipe <code>text</code>, bukan grup.</li>
+    <li><b>HTTP Request</b> membalas: <code>device_id</code> = <code>{{ $json.body.device_id }}</code>, <code>to</code> = <code>{{ $json.body.from }}</code>.</li>
+  </ol>
+  <p>Sisipkan logika Anda di antara IF dan HTTP Request. Beberapa ide:</p>
+  <table>
+    <tr><th>Kebutuhan</th><th>Node yang dipakai</th></tr>
+    <tr><td>Balas berdasarkan kata kunci ("harga", "alamat")</td><td><b>Switch</b> pada <code>{{ $json.body.body.toLowerCase() }}</code> (operasi <i>contains</i>)</td></tr>
+    <tr><td>Chatbot AI</td><td><b>AI Agent</b> + model (OpenAI, Gemini, Claude) + <b>Window Buffer Memory</b> dengan <b>Session ID</b> = <code>{{ $json.body.from }}</code> agar tiap pelanggan punya riwayat sendiri. Teks jawaban agen dikirim lewat HTTP Request</td></tr>
+    <tr><td>Catat lead / pesanan</td><td><b>Google Sheets</b>, <b>Airtable</b>, <b>MySQL</b>, atau <b>Notion</b></td></tr>
+    <tr><td>Eskalasi ke admin</td><td>Kirim ulang pesan pelanggan ke nomor admin lewat HTTP Request, atau <b>Telegram</b>/<b>Slack</b></td></tr>
+    <tr><td>Jam kerja</td><td><b>IF</b> dengan <code>{{ $now.hour }}</code> (set zona waktu <code>Asia/Jakarta</code> di Settings workflow)</td></tr>
+  </table>
+  <div class="note"><b>Tidak akan berbalas-balasan sendiri.</b> Webhook hanya dikirim untuk pesan yang <b>diterima</b>, bukan pesan yang Anda kirim lewat API. Jadi tidak terjadi loop tak berujung.</div>
+</section>
+
+<section id="n8n-tombol">
+  <h2>6. Menangani klik tombol &amp; pilihan list</h2>
+  <p>Saat pelanggan menekan tombol atau memilih baris list, webhook <code>message.in</code> datang dengan <code>type</code> = <code>button_reply</code> atau <code>list_reply</code>, dan <code>button_id</code> berisi <code>value</code>/<code>id</code> yang Anda kirim.</p>
+  <ol class="steps">
+    <li>Setelah node Webhook, tambah <b>Switch</b> dengan <b>Value</b> = <code>{{ $json.body.button_id }}</code>.</li>
+    <li>Buat cabang: <code>datang_1023</code> → balas "Terima kasih, kami tunggu"; <code>ulang_1023</code> → tanya jadwal baru.</li>
+    <li>ID boleh memuat data, mis. <code>datang_1023</code>. Pecah dengan <code>{{ $json.body.button_id.split('_')[1] }}</code> untuk mengambil nomor pesanan.</li>
+  </ol>
+</section>
+
+<section id="n8n-status">
+  <h2>7. Memantau status terkirim, diterima, dibaca</h2>
+  <p>Aktifkan event <code>message.status</code> pada webhook. Setiap perubahan centang akan memicu workflow dengan <code>$json.body.status</code> (<code>sent</code>, <code>delivered</code>, <code>read</code>, <code>failed</code>) dan <code>$json.body.message_id</code> (sama dengan <code>data.id</code> saat Anda mengirim).</p>
+  <ul>
+    <li>Simpan <code>data.id</code> hasil kirim ke Google Sheets/database, lalu perbarui barisnya saat status datang. Cocokkan dengan <code>message_id</code>.</li>
+    <li>Untuk status <code>failed</code>, kirim notifikasi ke tim (Telegram/Slack/email) berisi <code>$json.body.error</code>.</li>
+    <li>Event <code>connection</code> dengan status <code>logged_out</code> berarti nomor perlu scan QR ulang.</li>
+  </ul>
+</section>
+
+<section id="n8n-massal">
+  <h2>8. Kirim ke banyak nomor</h2>
+  <p>Untuk kirim ke daftar kontak (Google Sheets, database): ambil baris dengan node sumber data, lalu hubungkan ke <b>HTTP Request</b>. n8n otomatis menjalankan HTTP Request sekali per baris. Beberapa catatan:</p>
+  <ul>
+    <li>Pesan masuk antrean dan dikirim satu per satu dengan jeda acak. Tidak perlu node <b>Wait</b> di n8n untuk mengatur jeda. Namun jaga batas <b>120 request/menit</b> per API key. Aktifkan <b>Options → Batching</b> pada HTTP Request (mis. 20 item per batch, jeda 10 detik) untuk daftar besar.</li>
+    <li>Variasikan isi pesan (nama, nomor pesanan) dan kirim hanya ke orang yang mengharapkan pesan Anda. Lihat <a href="#praktik" style="color:var(--green);font-weight:600">Praktik terbaik</a>.</li>
+  </ul>
+</section>
+
+<section id="n8n-aman">
+  <h2>9. Keamanan webhook di n8n</h2>
+  <ul>
+    <li><b>Path acak panjang.</b> Pakai path Webhook yang sulit ditebak (mis. <code>wa-k9x2p7qh4v</code>). Ini sudah cukup untuk kebanyakan kasus.</li>
+    <li><b>Verifikasi tanda tangan (opsional, lebih ketat).</b> Pada node Webhook buka <b>Options → Raw Body</b> (ON), lalu tambah node <b>Code</b> (mode <i>Run Once for All Items</i>) dengan secret webhook Anda:</li>
+  </ul>
+<div class="ex" data-ex><pre class="code-block" data-lang="Code node (JavaScript)">const crypto = require('crypto');
+const SECRET = 'SECRET_WEBHOOK_ANDA';
+
+const raw = await this.helpers.getBinaryDataBuffer(0, 'data');
+const expected = crypto.createHmac('sha256', SECRET).update(raw).digest('hex');
+const got = String($input.first().json.headers['x-signature'] || '');
+
+if (got.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(expected))) {
+  throw new Error('Tanda tangan webhook tidak valid');
+}
+return $input.all();</pre></div>
+  <div class="note">Pada n8n self-hosted, modul <code>crypto</code> di Code node perlu diizinkan: set <code>NODE_FUNCTION_ALLOW_BUILTIN=crypto</code>. Di n8n Cloud, gunakan cara path acak di atas. Detail tanda tangan ada di bagian <a href="#webhook" style="color:var(--green);font-weight:600">Webhook</a>.</div>
+  <ul>
+    <li><b>Cegah pemrosesan ganda.</b> Webhook bisa terkirim ulang bila n8n tidak membalas 2xx. Catat <code>message_id</code> yang sudah diproses (node <b>Remove Duplicates</b>, atau cek di database) sebelum membalas.</li>
+    <li><b>Jangan bagikan</b> API key dan secret webhook. Bila bocor, cabut key di menu Developer lalu buat yang baru dan perbarui credential di n8n.</li>
+  </ul>
+</section>
+
+<section id="n8n-contoh">
+  <h2>10. Workflow siap import</h2>
+  <p>Cara memakai: salin JSON, buka kanvas n8n kosong, tekan <b>Ctrl+V</b> (atau menu <b>⋯ → Import from clipboard</b>). Lalu ganti <code>WK_API_KEY_ANDA</code> dan <code>DEVICE_ID</code>. Bila sudah membuat credential Header Auth, pilih credential itu di node HTTP Request dan hapus header manual.</p>
+<div class="ex" data-ex><pre class="code-block" data-lang="1. Kirim pesan teks">{
+  "name": "SendWA - Kirim pesan",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "node-trigger",
+      "name": "Klik untuk uji",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<%= base %>/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "WK_API_KEY_ANDA"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ device_id: 'DEVICE_ID', to: '081234567890', type: 'text', text: 'Halo dari n8n!', queue_if_offline: true }) }}",
+        "options": {}
+      },
+      "id": "node-kirimwhatsapp",
+      "name": "Kirim WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Klik untuk uji": {
+      "main": [
+        [
+          {
+            "node": "Kirim WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}</pre><pre class="code-block" data-lang="2. Bot balas otomatis">{
+  "name": "SendWA - Balas otomatis",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "wa-masuk",
+        "options": {}
+      },
+      "id": "node-webhook",
+      "name": "Pesan masuk",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "5b0c1c58-7a41-4a52-9d52-2f4d3c9a8e11"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.body.event }}",
+              "value2": "message.in"
+            },
+            {
+              "value1": "={{ $json.body.type }}",
+              "value2": "text"
+            },
+            {
+              "value1": "={{ String($json.body.is_group) }}",
+              "value2": "false"
+            }
+          ]
+        }
+      },
+      "id": "node-if",
+      "name": "Teks pribadi saja",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<%= base %>/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "WK_API_KEY_ANDA"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ device_id: $json.body.device_id, to: $json.body.from, type: 'text', text: 'Halo ' + ($json.body.name || 'kak') + ', terima kasih sudah menghubungi kami. Pesan Anda: ' + $json.body.body }) }}",
+        "options": {}
+      },
+      "id": "node-balas",
+      "name": "Balas",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        -60
+      ]
+    }
+  ],
+  "connections": {
+    "Pesan masuk": {
+      "main": [
+        [
+          {
+            "node": "Teks pribadi saja",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Teks pribadi saja": {
+      "main": [
+        [
+          {
+            "node": "Balas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}</pre><pre class="code-block" data-lang="3. Kirim tombol">{
+  "name": "SendWA - Tombol konfirmasi",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "node-trigger",
+      "name": "Klik untuk uji",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<%= base %>/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "WK_API_KEY_ANDA"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ device_id: 'DEVICE_ID', to: '081234567890', type: 'buttons', text: 'Pesanan #1023 siap diambil. Konfirmasi kedatangan Anda?', footer: 'Toko Contoh', buttons: [ { type: 'reply', label: 'Saya datang', value: 'datang_1023' }, { type: 'reply', label: 'Jadwalkan ulang', value: 'ulang_1023' } ] }) }}",
+        "options": {}
+      },
+      "id": "node-kirimtombol",
+      "name": "Kirim tombol",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Klik untuk uji": {
+      "main": [
+        [
+          {
+            "node": "Kirim tombol",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}</pre></div>
+  <div class="note">Pada workflow bot, setelah di-paste klik node <b>Pesan masuk</b>, salin <b>Production URL</b>-nya ke Developer → Tambah webhook, lalu aktifkan workflow.</div>
+</section>
+
+<section id="n8n-masalah">
+  <h2>11. Pemecahan masalah</h2>
+  <table>
+    <tr><th>Gejala</th><th>Penyebab &amp; solusi</th></tr>
+    <tr><td><code>401</code> Unauthorized</td><td>API key salah/dicabut, atau header bukan <code>X-API-Key</code>. Cek credential Header Auth: Name harus persis <code>X-API-Key</code>.</td></tr>
+    <tr><td><code>409</code> device belum terhubung</td><td>Scan QR ulang di menu Device, atau tambahkan <code>"queue_if_offline": true</code>.</td></tr>
+    <tr><td><code>422</code> data tidak valid</td><td>Periksa JSON: nomor kosong, <code>media_url</code> salah, atau tombol lebih dari 3. Pesan error menyebut field-nya. Di n8n, buka tab <b>Output</b> node HTTP Request.</td></tr>
+    <tr><td><code>429</code> terlalu banyak</td><td>Melewati 120 request/menit atau batas kirim per nomor. Perlambat dengan Batching.</td></tr>
+    <tr><td>JSON error "Unexpected token"</td><td>Teks mengandung kutip/baris baru. Pakai <code>JSON.stringify(...)</code> pada mode Expression.</td></tr>
+    <tr><td>Webhook tidak masuk ke n8n</td><td>Workflow belum Active, URL masih <code>/webhook-test/</code>, <code>WEBHOOK_URL</code> belum diset, atau event <code>message.in</code> belum dicentang. Cek <b>Developer → log webhook</b> untuk melihat kode balasan n8n.</td></tr>
+    <tr><td>Pesan "queued" tapi belum sampai</td><td>Normal: pesan dikirim berurutan dengan jeda acak. Pantau lewat menu Riwayat atau event <code>message.status</code>.</td></tr>
+    <tr><td>Balasan tidak keluar dari nomor yang benar</td><td>Gunakan <code>{{ $json.body.device_id }}</code> sebagai <code>device_id</code> saat membalas.</td></tr>
+  </table>
+</section>
+
+<section id="kirim">
+  <h2>Kirim pesan</h2>
+  <div class="ep"><span class="m post">POST</span><span class="p">/api/v1/messages</span><span class="d">Masukkan pesan ke antrean</span></div>
+  <p>Satu endpoint untuk semua jenis pesan. Jenis ditentukan oleh field <code>type</code>.</p>
+  <h3>Parameter umum</h3>
+  <table>
+    <tr><th>Field</th><th>Tipe</th><th>Keterangan</th></tr>
+    <tr><td><code>device_id</code><span class="req">wajib</span></td><td>string</td><td>ID device pengirim (nomor WhatsApp Anda yang sudah terhubung).</td></tr>
+    <tr><td><code>to</code><span class="req">wajib</span></td><td>string</td><td>Nomor tujuan: <code>081234567890</code>, <code>6281234567890</code>, atau <code>+62 812-3456-7890</code> (semua diterima, otomatis dinormalisasi ke 62). Untuk grup, pakai ID grup berakhiran <code>@g.us</code>.</td></tr>
+    <tr><td><code>type</code></td><td>string</td><td><code>text</code> (default), <code>image</code>, <code>video</code>, <code>document</code>, <code>audio</code>, <code>location</code>, <code>buttons</code>, <code>list</code>.</td></tr>
+    <tr><td><code>text</code></td><td>string</td><td>Isi pesan, atau caption untuk gambar/video/dokumen. Maksimal 4096 karakter. (<code>caption</code> juga diterima sebagai alias.)</td></tr>
+    <tr><td><code>priority</code></td><td>string</td><td><code>normal</code> (default) atau <code>high</code>. Pesan <code>high</code> didahulukan dari antrean biasa dan dikirim dengan jeda pendek 1–2 detik, cocok untuk kode OTP. Lihat <a href="#otp" style="color:var(--green);font-weight:600">Mengirim OTP</a>. Alias: <code>"otp": true</code>.</td></tr>
+    <tr><td><code>queue_if_offline</code></td><td>boolean</td><td>Jika <code>true</code>, pesan tetap diantre walau device sedang terputus dan dikirim saat tersambung kembali. Default <code>false</code> (request ditolak dengan 409).</td></tr>
+  </table>
+  <h3 id="otp">Mengirim OTP (pesan prioritas)</h3>
+  <p>Secara default semua pesan API dikirim satu per satu dengan jeda acak sesuai pengaturan device (mis. 3–8 detik). Itu aman untuk nomor Anda, tetapi 50 pesan yang masuk bersamaan baru selesai sekitar 4–5 menit. Untuk OTP yang harus cepat, tambahkan <code>"priority": "high"</code>.</p>
+  <pre class="code-block" data-lang="json">{ "device_id": "DEVICE_ID", "to": "081234567890", "text": "Kode OTP Anda: 482913. Berlaku 5 menit.", "priority": "high" }</pre>
+  <ul>
+    <li>Pesan <code>high</code> melompati antrean pesan biasa, lalu dikirim berurutan dengan jeda 1–2 detik. Contoh: 50 OTP selesai sekitar 75 detik, bukan 4–5 menit.</li>
+    <li>Batas <b>60 pesan prioritas per menit</b> per device. Kelebihannya otomatis diperlakukan sebagai pesan biasa (tidak ditolak), agar nomor tetap aman dari pembatasan WhatsApp.</li>
+    <li>Efek "sedang mengetik" tidak dipakai di pesan API.</li>
+    <li>Respons memuat <code>data.priority</code> (<code>high</code> atau <code>normal</code>). Bila batas terlampaui, nilainya <code>normal</code>.</li>
+    <li>Gunakan hanya untuk pesan yang memang mendesak (OTP, notifikasi transaksi). Pesan promosi sebaiknya tetap <code>normal</code>.</li>
+  </ul>
+  <h3 id="flood">Batas kirim per nomor (anti-flood)</h3>
+  <p>Untuk melindungi nomor Anda, pesan dari API dan dashboard dibatasi per tujuan. Orang sungguhan tidak membalas puluhan kali dalam beberapa menit, dan WhatsApp mudah menilainya sebagai spam.</p>
+  <ul>
+    <li>Bawaan per device: maksimal <b>10 pesan per nomor dalam 10 menit</b> dan <b>40 pesan per nomor dalam 1 jam</b>. Batas seluruh device per jam bawaannya mati. Ketiganya bisa diubah di <b>Pengaturan device</b>; isi <code>0</code> untuk mematikan.</li>
+    <li>Dashboard mendapat batas 2 kali lipat. Pesan prioritas (OTP), bot, auto-balas, dan broadcast tidak terkena batas ini.</li>
+    <li>Bila terlampaui, API membalas <code>429</code> berisi alasan, header <code>Retry-After</code>, dan field <code>retry_after</code> (detik). Pesan tidak dikirim. Gabungkan isi pesan, atau coba lagi setelah waktu itu.</li>
+  </ul>
+  <h3>Respons</h3>
+  <table>
+    <tr><th>Field</th><th>Keterangan</th></tr>
+    <tr><td><code>id</code></td><td>ID pesan di sistem kami. Pakai ini untuk cek status.</td></tr>
+    <tr><td><code>wa_message_id</code></td><td>ID pesan di WhatsApp.</td></tr>
+    <tr><td><code>status</code></td><td>Selalu <code>queued</code> saat dibuat.</td></tr>
+    <tr><td><code>to</code></td><td>Nomor tujuan setelah dinormalisasi.</td></tr>
+    <tr><td><code>type</code></td><td>Jenis pesan.</td></tr>
+  </table>
+</section>
+
+<section id="t-text">
+  <h2>Pesan teks</h2>
+  <div class="ex" data-ex><pre class="code-block" data-lang="JSON">{
+  "device_id": "DEVICE_ID",
+  "to": "081234567890",
+  "type": "text",
+  "text": "Halo Budi, pesanan #1023 sudah dikirim. Lacak di https://toko.com/lacak/1023",
+  "link_preview": true
+}</pre></div>
+  <table>
+    <tr><th>Field</th><th>Keterangan</th></tr>
+    <tr><td><code>text</code><span class="req">wajib</span></td><td>Isi pesan. Mendukung format WhatsApp: <code>*tebal*</code>, <code>_miring_</code>, <code>~coret~</code>, <code>```monospace```</code>, dan baris baru <code>\n</code>.</td></tr>
+    <tr><td><code>link_preview</code></td><td>boolean. <code>false</code> untuk mematikan pratinjau tautan pada pesan ini. Jika tidak diisi, mengikuti pengaturan device.</td></tr>
+  </table>
+</section>
+
+<section id="t-media">
+  <h2>Gambar, video, dokumen, dan audio</h2>
+  <p>Sertakan <code>media_url</code> berupa URL publik <code>http(s)</code> yang bisa diunduh server kami, atau URL hasil <a href="#media" style="color:var(--green);font-weight:600">unggah file</a>. Ukuran maksimal <b>16 MB</b> per file.</p>
+  <table>
+    <tr><th>type</th><th>Field</th><th>Keterangan</th></tr>
+    <tr><td><code>image</code></td><td><code>media_url</code>, <code>text</code></td><td>JPG, PNG, WEBP. <code>text</code> menjadi caption.</td></tr>
+    <tr><td><code>video</code></td><td><code>media_url</code>, <code>text</code></td><td>MP4 (H.264 + AAC) paling aman. <code>text</code> menjadi caption.</td></tr>
+    <tr><td><code>document</code></td><td><code>media_url</code>, <code>filename</code>, <code>text</code></td><td>PDF, DOCX, XLSX, ZIP, dan lainnya. <code>filename</code> adalah nama yang tampil di WhatsApp penerima. Jika kosong, diambil dari URL.</td></tr>
+    <tr><td><code>audio</code></td><td><code>media_url</code>, <code>ptt</code></td><td><code>ptt: true</code> mengirim sebagai voice note (gelombang suara). Pakai file <code>.ogg</code> codec opus agar voice note tampil benar.</td></tr>
+  </table>
+  <div class="ex" data-ex>
+    <pre class="code-block" data-lang="Gambar">{
+  "device_id": "DEVICE_ID",
+  "to": "081234567890",
+  "type": "image",
+  "media_url": "https://contoh.com/promo.jpg",
+  "text": "Promo akhir tahun, diskon 30%!"
+}</pre>
+    <pre class="code-block" data-lang="Dokumen">{
+  "device_id": "DEVICE_ID",
+  "to": "081234567890",
+  "type": "document",
+  "media_url": "https://contoh.com/invoice-881.pdf",
+  "filename": "Invoice-881.pdf",
+  "text": "Berikut tagihan Anda."
+}</pre>
+    <pre class="code-block" data-lang="Video">{
+  "device_id": "DEVICE_ID",
+  "to": "081234567890",
+  "type": "video",
+  "media_url": "https://contoh.com/tutorial.mp4",
+  "text": "Tutorial pemakaian"
+}</pre>
+    <pre class="code-block" data-lang="Voice note">{
+  "device_id": "DEVICE_ID",
+  "to": "081234567890",
+  "type": "audio",
+  "media_url": "https://contoh.com/sapaan.ogg",
+  "ptt": true
+}</pre>
+  </div>
+</section>
+
+<section id="t-location">
+  <h2>Lokasi</h2>
+  <div class="ex" data-ex><pre class="code-block" data-lang="JSON">{
+  "device_id": "DEVICE_ID",
+  "to": "081234567890",
+  "type": "location",
+  "latitude": -6.2088,
+  "longitude": 106.8456,
+  "location_name": "Kantor Pusat"
+}</pre></div>
+  <table>
+    <tr><th>Field</th><th>Keterangan</th></tr>
+    <tr><td><code>latitude</code><span class="req">wajib</span></td><td>Angka −90 sampai 90.</td></tr>
+    <tr><td><code>longitude</code><span class="req">wajib</span></td><td>Angka −180 sampai 180.</td></tr>
+    <tr><td><code>location_name</code></td><td>Nama tempat yang ditampilkan (maks. 100 karakter).</td></tr>
+  </table>
+</section>
+
+<section id="t-buttons">
+  <h2>Pesan tombol</h2>
+  <p>Pesan dengan 1 sampai 3 tombol. Cocok untuk konfirmasi pesanan, tautan cepat, atau tombol telepon.</p>
+  <div class="ex" data-ex><pre class="code-block" data-lang="JSON">{
+  "device_id": "DEVICE_ID",
+  "to": "081234567890",
+  "type": "buttons",
+  "text": "Pesanan #1023 siap diambil. Konfirmasi kedatangan Anda?",
+  "footer": "Toko Contoh",
+  "media_url": "https://contoh.com/img/1023.jpg",
+  "buttons": [
+    { "type": "reply", "label": "Saya datang",   "value": "datang_1023" },
+    { "type": "url",   "label": "Lihat pesanan", "value": "https://contoh.com/o/1023" },
+    { "type": "call",  "label": "Hubungi CS",    "value": "081200000000" }
+  ]
+}</pre></div>
+  <table>
+    <tr><th>Field</th><th>Keterangan</th></tr>
+    <tr><td><code>text</code><span class="req">wajib</span></td><td>Isi pesan.</td></tr>
+    <tr><td><code>footer</code></td><td>Teks kecil di bawah pesan (maks. 60 karakter).</td></tr>
+    <tr><td><code>media_url</code></td><td>Gambar header (opsional).</td></tr>
+    <tr><td><code>buttons</code><span class="req">wajib</span></td><td>Array 1 sampai 3 tombol.</td></tr>
+    <tr><td><code>buttons[].type</code></td><td><code>reply</code> (default), <code>url</code>, <code>copy</code>, <code>call</code></td></tr>
+    <tr><td><code>buttons[].label</code><span class="req">wajib</span></td><td>Teks tombol, maksimal 20 karakter.</td></tr>
+    <tr><td><code>buttons[].value</code></td><td><code>reply</code>: ID yang Anda terima kembali saat tombol diklik (otomatis dibuat dari label bila kosong). <code>url</code>: URL <code>http(s)</code>. <code>copy</code>: teks/kode yang disalin. <code>call</code>: nomor telepon.</td></tr>
+  </table>
+  <div class="note"><b>Tombol asli.</b> Tombol <code>reply</code>, <code>url</code>, <code>copy</code>, dan <code>call</code> dikirim sebagai tombol interaktif WhatsApp (bukan fitur resmi). Maksimal 3 tombol <code>reply</code>; tombol <code>url</code>/<code>copy</code>/<code>call</code> sebaiknya tidak dicampur dengan <code>reply</code>. Bila WhatsApp menolak, pesan berstatus <code>failed</code> dengan alasan. Metode kirim (A/B) diatur per device di <b>Device → Pengaturan</b>. Klik tombol diterima webhook sebagai <code>button_reply</code>.</div>
+</section>
+
+<section id="t-list">
+  <h2>Pesan list</h2>
+  <p>Menu pilihan (maksimal 10 baris, dikelompokkan dalam bagian). Penerima menekan tombol, lalu memilih satu baris.</p>
+  <div class="ex" data-ex><pre class="code-block" data-lang="JSON">{
+  "device_id": "DEVICE_ID",
+  "to": "081234567890",
+  "type": "list",
+  "text": "Silakan pilih layanan",
+  "footer": "Toko Contoh",
+  "button_text": "Lihat paket",
+  "sections": [
+    {
+      "title": "Servis rutin",
+      "rows": [
+        { "id": "basic", "title": "Paket Basic",   "description": "Pengecekan dan pembersihan" },
+        { "id": "pro",   "title": "Paket Lengkap", "description": "Termasuk penggantian suku cadang" }
+      ]
+    }
+  ]
+}</pre></div>
+  <table>
+    <tr><th>Field</th><th>Keterangan</th></tr>
+    <tr><td><code>text</code><span class="req">wajib</span></td><td>Isi pesan.</td></tr>
+    <tr><td><code>button_text</code></td><td>Teks tombol pembuka list (maks. 20 karakter). Default <i>Lihat pilihan</i>.</td></tr>
+    <tr><td><code>sections[].title</code></td><td>Judul bagian (maks. 24 karakter).</td></tr>
+    <tr><td><code>sections[].rows[].id</code></td><td>ID yang Anda terima saat baris dipilih (otomatis dari judul bila kosong).</td></tr>
+    <tr><td><code>sections[].rows[].title</code><span class="req">wajib</span></td><td>Judul baris (maks. 24 karakter).</td></tr>
+    <tr><td><code>sections[].rows[].description</code></td><td>Keterangan baris (maks. 72 karakter).</td></tr>
+  </table>
+  <p>Pilihan penerima dikirim ke webhook sebagai <code>type: "list_reply"</code> dengan <code>button_id</code> berisi ID baris.</p>
+</section>
+
+<section id="t-poll">
+  <h2>Poll</h2>
+  <p>Polling WhatsApp dengan 2 sampai 12 pilihan. Dikirim lewat antrean dan dihitung sebagai satu pesan.</p>
+  <div class="ex" data-ex><pre class="code-block" data-lang="JSON">{
+  "device_id": "DEVICE_ID",
+  "to": "081234567890",
+  "type": "poll",
+  "text": "Warna favorit Anda?",
+  "options": ["Merah", "Biru", "Hijau"],
+  "multiple": false
+}</pre></div>
+  <table>
+    <tr><th>Field</th><th>Keterangan</th></tr>
+    <tr><td><code>text</code><span class="req">wajib</span></td><td>Pertanyaan (maks. 255 karakter).</td></tr>
+    <tr><td><code>options</code><span class="req">wajib</span></td><td>Daftar pilihan, 2 sampai 12, tidak boleh sama.</td></tr>
+    <tr><td><code>multiple</code></td><td><code>true</code> bila penerima boleh memilih lebih dari satu. Bawaan <code>false</code>.</td></tr>
+  </table>
+</section>
+
+<section id="media">
+  <h2>Unggah file</h2>
+  <div class="ep"><span class="m post">POST</span><span class="p">/api/v1/media</span><span class="d">multipart/form-data</span></div>
+  <p>Gunakan bila file Anda belum punya URL publik. Hasilnya adalah <code>media_url</code> yang bisa dipakai pada pesan gambar/video/dokumen/audio.</p>
+  <div class="ex" data-ex>
+    <pre class="code-block" data-lang="cURL">curl -X POST <%= base %>/media \
+  -H "X-API-Key: wk_xxxxxxxxxxxxxxxx" \
+  -F "file=@/path/ke/invoice.pdf"</pre>
+    <pre class="code-block" data-lang="Node.js">const form = new FormData();
+form.append('file', new Blob([fs.readFileSync('invoice.pdf')], { type: 'application/pdf' }), 'invoice.pdf');
+
+const res = await fetch('<%= base %>/media', {
+  method: 'POST',
+  headers: { 'X-API-Key': process.env.WA_API_KEY }, // jangan set Content-Type manual
+  body: form,
+});
+const { data } = await res.json();
+console.log(data.media_url);
+</pre>
+    <pre class="code-block" data-lang="PHP">&lt;?php
+$ch = curl_init('<%= base %>/media');
+curl_setopt_array($ch, [
+  CURLOPT_POST => true,
+  CURLOPT_RETURNTRANSFER => true,
+  CURLOPT_HTTPHEADER => ['X-API-Key: ' . getenv('WA_API_KEY')],
+  CURLOPT_POSTFIELDS => ['file' => new CURLFile('/path/ke/invoice.pdf', 'application/pdf', 'invoice.pdf')],
+]);
+$data = json_decode(curl_exec($ch), true)['data'];
+echo $data['media_url'];</pre>
+    <pre class="code-block" data-lang="Python">import os, requests
+
+with open("invoice.pdf", "rb") as f:
+    r = requests.post("<%= base %>/media", headers={"X-API-Key": os.environ["WA_API_KEY"]}, files={"file": f}, timeout=60)
+print(r.json()["data"]["media_url"])</pre>
+  </div>
+  <div class="ex" data-ex><pre class="code-block" data-lang="Respons 201">{
+  "ok": true,
+  "data": {
+    "media_url": "<%= cfg.APP_URL %>/uploads/out/2026-12/3f2c....pdf",
+    "filename": "invoice.pdf",
+    "mimetype": "application/pdf",
+    "size": 48213
+  }
+}</pre></div>
+  <p>Batas 16 MB per file. Tipe yang diterima: gambar (JPG, PNG, WEBP, GIF), video (MP4, 3GP, MOV), audio, dan dokumen (PDF, Office, ZIP, TXT, CSV). File berbahaya seperti HTML/JS/XML ditolak dengan <code>422</code>.</p>
+</section>
+
+<section id="status">
+  <h2>Status pesan &amp; centang dibaca</h2>
+  <div class="ep"><span class="m get">GET</span><span class="p">/api/v1/messages/{id}</span><span class="d">Detail satu pesan</span></div>
+  <p>Setiap pesan keluar bergerak maju melalui status berikut dan tidak pernah mundur:</p>
+  <table>
+    <tr><th>status</th><th>Tampilan di WhatsApp</th><th>Arti</th></tr>
+    <tr><td><span class="badge-s">queued</span></td><td>–</td><td>Menunggu giliran dalam antrean.</td></tr>
+    <tr><td><span class="badge-s">sending</span></td><td>–</td><td>Sedang dikirim ke WhatsApp.</td></tr>
+    <tr><td><span class="badge-s">sent</span></td><td>✓ satu centang abu</td><td>Diterima server WhatsApp.</td></tr>
+    <tr><td><span class="badge-s">delivered</span></td><td>✓✓ dua centang abu</td><td>Masuk ke HP penerima.</td></tr>
+    <tr><td><span class="badge-s">read</span></td><td>✓✓ dua centang biru</td><td>Sudah dibaca penerima.</td></tr>
+    <tr><td><span class="badge-s">played</span></td><td>▶ biru</td><td>Voice note sudah diputar.</td></tr>
+    <tr><td><span class="badge-s">failed</span></td><td>–</td><td>Gagal. Lihat field <code>error</code>.</td></tr>
+  </table>
+  <div class="note info">Status <code>read</code> hanya muncul bila penerima mengaktifkan <i>Laporan dibaca</i> di WhatsApp-nya. Jika dimatikan, status berhenti di <code>delivered</code>. Itu pengaturan WhatsApp penerima dan tidak bisa kami ubah.</div>
+  <div class="ex" data-ex><pre class="code-block" data-lang="Respons">{
+  "ok": true,
+  "data": {
+    "id": "9c1e4f0a-2b7d-4c1a-8e3f-5a6b7c8d9e0f",
+    "device_id": "DEVICE_ID",
+    "direction": "out",
+    "phone": "6281234567890",
+    "type": "text",
+    "text": "Halo!",
+    "status": "read",
+    "error": null,
+    "used_fallback": false,
+    "created_at": "2026-12-08 14:30:00",
+    "sent_at": "2026-12-08 14:30:04",
+    "delivered_at": "2026-12-08 14:30:05",
+    "read_at": "2026-12-08 14:31:20",
+    "timeline": [
+      { "status": "sent", "at": "2026-12-08 14:30:04" },
+      { "status": "delivered", "at": "2026-12-08 14:30:05" },
+      { "status": "read", "at": "2026-12-08 14:31:20" }
+    ],
+    "group_receipts": []
+  }
+}</pre></div>
+  <p>Untuk pesan ke <b>grup</b>, <code>group_receipts</code> berisi status per anggota (nomor, status, waktu).</p>
+
+  <h3>Daftar pesan</h3>
+  <div class="ep"><span class="m get">GET</span><span class="p">/api/v1/messages</span><span class="d">Riwayat pesan masuk &amp; keluar</span></div>
+  <table>
+    <tr><th>Query</th><th>Keterangan</th></tr>
+    <tr><td><code>direction</code></td><td><code>in</code> (masuk) atau <code>out</code> (keluar). Kosong = semua.</td></tr>
+    <tr><td><code>device_id</code></td><td>Filter per device.</td></tr>
+    <tr><td><code>status</code></td><td>Filter status, mis. <code>failed</code> atau <code>read</code>.</td></tr>
+    <tr><td><code>since</code></td><td>Sejak waktu ini, format <code>2026-12-01</code> atau <code>2026-12-01T08:00:00</code>.</td></tr>
+    <tr><td><code>unread</code></td><td><code>1</code> = hanya pesan masuk yang belum Anda tandai dibaca.</td></tr>
+    <tr><td><code>limit</code></td><td>1 sampai 100. Default 50. Urutan terbaru lebih dulu.</td></tr>
+  </table>
+  <div class="ex" data-ex><pre class="code-block" data-lang="cURL">curl "<%= base %>/messages?direction=out&amp;status=failed&amp;since=2026-12-01&amp;limit=100" \
+  -H "X-API-Key: wk_xxxxxxxxxxxxxxxx"</pre></div>
+  <p>Setiap item berisi: <code>id</code>, <code>device_id</code>, <code>direction</code>, <code>chat</code>, <code>phone</code>, <code>name</code>, <code>type</code>, <code>text</code>, <code>media_url</code>, <code>button_id</code>, <code>status</code>, <code>is_read_by_us</code>, <code>used_fallback</code>, <code>created_at</code>, <code>sent_at</code>, <code>delivered_at</code>, <code>read_at</code>.</p>
+  <div class="note ok">Untuk memantau status banyak pesan, <b>pakai webhook <code>message.status</code></b> daripada polling berulang-ulang. Lebih cepat dan tidak memakan batas request.</div>
+</section>
+
+<section id="masuk">
+  <h2>Pesan masuk</h2>
+  <p>Ada dua cara menerima pesan dari pelanggan Anda:</p>
+  <ol>
+    <li><b>Webhook (disarankan).</b> Setiap pesan masuk langsung dikirim ke URL Anda sebagai event <code>message.in</code>. Lihat <a href="#webhook" style="color:var(--green);font-weight:600">Webhook</a>.</li>
+    <li><b>Polling.</b> Panggil <code>GET /messages?direction=in&amp;unread=1</code> secara berkala, lalu tandai yang sudah diproses dengan <a href="#read" style="color:var(--green);font-weight:600">POST /messages/{id}/read</a>.</li>
+  </ol>
+  <h3>Jenis pesan masuk</h3>
+  <table>
+    <tr><th>type</th><th>Isi</th></tr>
+    <tr><td><code>text</code></td><td><code>body</code> berisi teks.</td></tr>
+    <tr><td><code>image</code>, <code>video</code>, <code>document</code>, <code>audio</code>, <code>sticker</code></td><td><code>media_url</code> berisi tautan file yang sudah kami simpan, <code>body</code> berisi caption (jika ada), plus <code>mimetype</code> dan <code>filename</code>.</td></tr>
+    <tr><td><code>location</code></td><td><code>latitude</code> dan <code>longitude</code>.</td></tr>
+    <tr><td><code>button_reply</code></td><td>Penerima menekan tombol (atau membalas angka pada versi teks). <code>button_id</code> = <code>value</code> tombol, <code>body</code> = label tombol.</td></tr>
+    <tr><td><code>list_reply</code></td><td>Penerima memilih baris list. <code>button_id</code> = <code>id</code> baris, <code>body</code> = judul baris.</td></tr>
+  </table>
+  <p>Reaksi emoji dan pesan sistem WhatsApp tidak diteruskan.</p>
+  <div class="note"><b>Nomor pengirim.</b> WhatsApp kini kadang menyembunyikan nomor asli pengirim. Kami selalu berusaha mengisi <code>from</code> dengan nomor asli, tetapi bila tidak tersedia isinya ID internal WhatsApp. Untuk membalas, <b>pakai nilai <code>chat</code> sebagai <code>to</code></b>: nilai itu selalu valid, baik berupa nomor, ID internal, maupun ID grup.</div>
+</section>
+
+<section id="read">
+  <h2>Tandai pesan masuk sudah dibaca</h2>
+  <div class="ep"><span class="m post">POST</span><span class="p">/api/v1/messages/{id}/read</span><span class="d">Centang biru di HP pengirim</span></div>
+  <p>Menandai pesan masuk sebagai dibaca, sehingga pengirim melihat dua centang biru. <code>{id}</code> adalah ID pesan dari webhook atau daftar pesan masuk.</p>
+  <div class="ex" data-ex>
+    <pre class="code-block" data-lang="cURL">curl -X POST <%= base %>/messages/MESSAGE_ID/read \
+  -H "X-API-Key: wk_xxxxxxxxxxxxxxxx"</pre>
+    <pre class="code-block" data-lang="Respons">{ "ok": true }</pre>
+  </div>
+  <p>Ingin otomatis? Aktifkan <b>Auto baca</b> pada pengaturan device di dashboard, maka setiap pesan masuk langsung ditandai dibaca.</p>
+  <p>Error: <code>404</code> jika pesan bukan pesan masuk milik Anda, <code>409</code> jika device sedang terputus.</p>
+</section>
+
+<section id="devices">
+  <h2>Device</h2>
+  <div class="ep"><span class="m get">GET</span><span class="p">/api/v1/devices</span><span class="d">Daftar nomor WhatsApp Anda</span></div>
+  <div class="ex" data-ex>
+    <pre class="code-block" data-lang="cURL">curl <%= base %>/devices -H "X-API-Key: wk_xxxxxxxxxxxxxxxx"</pre>
+    <pre class="code-block" data-lang="Respons">{
+  "ok": true,
+  "data": [
+    {
+      "id": "DEVICE_ID",
+      "name": "CS Toko",
+      "phone_number": "6281234567890",
+      "wa_name": "Toko Contoh",
+      "status": "connected",
+      "last_connected_at": "2026-12-08 08:12:44"
+    }
+  ]
+}</pre>
+  </div>
+  <table>
+    <tr><th>status</th><th>Arti</th></tr>
+    <tr><td><span class="badge-s">connected</span></td><td>Siap mengirim dan menerima.</td></tr>
+    <tr><td><span class="badge-s">connecting</span></td><td>Sedang menyambung.</td></tr>
+    <tr><td><span class="badge-s">qr</span></td><td>Menunggu QR dipindai di dashboard.</td></tr>
+    <tr><td><span class="badge-s">disconnected</span></td><td>Terputus. Biasanya tersambung kembali otomatis.</td></tr>
+    <tr><td><span class="badge-s">logged_out</span></td><td>Perangkat dikeluarkan dari HP. Scan QR ulang.</td></tr>
+    <tr><td><span class="badge-s">banned</span></td><td>Nomor dibatasi oleh WhatsApp.</td></tr>
+  </table>
+  <p>Menambah device dan scan QR dilakukan lewat dashboard (menu <b>Device</b>), bukan lewat API.</p>
+</section>
+
+<section id="check">
+  <h2>Cek nomor WhatsApp</h2>
+  <div class="ep"><span class="m post">POST</span><span class="p">/api/v1/check-number</span><span class="d">Apakah nomor terdaftar di WhatsApp</span></div>
+  <div class="ex" data-ex>
+    <pre class="code-block" data-lang="Request">{ "device_id": "DEVICE_ID", "phone": "081234567890" }</pre>
+    <pre class="code-block" data-lang="Respons">{ "ok": true, "data": { "phone": "6281234567890", "exists": true, "jid": "6281234567890@s.whatsapp.net" } }</pre>
+  </div>
+  <p>Device harus berstatus <code>connected</code>. Cek nomor sebelum mengirim ke daftar kontak yang belum bersih akan mengurangi risiko nomor Anda dilaporkan.</p>
+</section>
+
+<section id="aksi">
+  <h2>Reaksi, hapus &amp; teruskan pesan</h2>
+  <p>Aksi pada pesan yang sudah ada. <code>:id</code> adalah ID pesan dari SendWA (bukan ID WhatsApp).</p>
+  <div class="ep"><span class="m post">POST</span><span class="p">/api/v1/messages/:id/react</span><span class="d">Beri atau hapus reaksi emoji</span></div>
+  <div class="ep"><span class="m post">POST</span><span class="p">/api/v1/messages/:id/revoke</span><span class="d">Hapus pesan keluar untuk semua orang</span></div>
+  <div class="ep"><span class="m post">POST</span><span class="p">/api/v1/messages/:id/forward</span><span class="d">Teruskan ke nomor atau grup lain</span></div>
+  <div class="ex" data-ex>
+    <pre class="code-block" data-lang="react">{ "emoji": "👍" }      // emoji kosong ("") menghapus reaksi Anda</pre>
+    <pre class="code-block" data-lang="forward">{ "to": "081234567890" }   // opsional: device_id, queue_if_offline</pre>
+  </div>
+  <ul>
+    <li><b>react</b> berlaku untuk pesan masuk maupun keluar yang sudah terkirim. Reaksi dari pelanggan masuk ke webhook <code>message.in</code> dengan <code>type: "reaction"</code>.</li>
+    <li><b>revoke</b> hanya untuk pesan keluar yang sudah terkirim. WhatsApp membatasi waktunya setelah pesan dikirim.</li>
+    <li><b>forward</b> mendukung teks, gambar, video, dokumen, audio, dan lokasi. Masuk antrean biasa.</li>
+  </ul>
+</section>
+
+<section id="chats">
+  <h2>Daftar chat &amp; riwayat per chat</h2>
+  <div class="ep"><span class="m get">GET</span><span class="p">/api/v1/chats</span><span class="d">Percakapan terakhir per kontak/grup</span></div>
+  <div class="ep"><span class="m get">GET</span><span class="p">/api/v1/messages?chat=6281234567890</span><span class="d">Pesan dalam satu chat</span></div>
+  <p>Parameter <code>/chats</code>: <code>device_id</code>, <code>limit</code> (maks. 100), <code>offset</code>. Parameter tambahan <code>/messages</code>: <code>chat</code> (nomor atau ID grup) dan <code>before</code> (tanggal, untuk memuat pesan lebih lama).</p>
+</section>
+
+<section id="grup">
+  <h2>Grup</h2>
+  <p>Semua endpoint grup berjalan langsung ke WhatsApp (tanpa antrean). Sertakan <code>device_id</code> (query untuk GET, body untuk lainnya). Device harus <code>connected</code>. Pembuatan grup dibatasi 20 kali per jam.</p>
+  <div class="ep"><span class="m get">GET</span><span class="p">/api/v1/groups</span><span class="d">Daftar grup yang diikuti</span></div>
+  <div class="ep"><span class="m post">POST</span><span class="p">/api/v1/groups</span><span class="d">Buat grup</span></div>
+  <div class="ep"><span class="m get">GET</span><span class="p">/api/v1/groups/:id</span><span class="d">Detail + peserta</span></div>
+  <div class="ep"><span class="m patch">PATCH</span><span class="p">/api/v1/groups/:id</span><span class="d">Ubah nama, deskripsi, pengaturan</span></div>
+  <div class="ep"><span class="m post">POST</span><span class="p">/api/v1/groups/:id/participants</span><span class="d">Tambah, keluarkan, jadikan/cabut admin</span></div>
+  <div class="ep"><span class="m get">GET</span><span class="p">/api/v1/groups/:id/invite</span><span class="d">Link undangan (revoke: POST …/invite/revoke)</span></div>
+  <div class="ep"><span class="m get">GET</span><span class="p">/api/v1/groups/:id/requests</span><span class="d">Permintaan bergabung (proses: POST …/requests)</span></div>
+  <div class="ep"><span class="m post">POST</span><span class="p">/api/v1/groups/join</span><span class="d">Gabung lewat link atau kode</span></div>
+  <div class="ep"><span class="m post">POST</span><span class="p">/api/v1/groups/:id/leave</span><span class="d">Keluar dari grup</span></div>
+  <div class="ex" data-ex>
+    <pre class="code-block" data-lang="Buat grup">{ "device_id": "DEVICE_ID", "subject": "Tim Toko", "description": "Info harian", "participants": ["081234567890", "081298765432"] }</pre>
+    <pre class="code-block" data-lang="Peserta">{ "device_id": "DEVICE_ID", "action": "add", "participants": ["081234567890"] }   // add | remove | promote | demote</pre>
+    <pre class="code-block" data-lang="Ubah (kirim yang ingin diubah saja)">{ "device_id": "DEVICE_ID", "subject": "Nama baru", "only_admins_send": true, "only_admins_edit": false, "members_can_add": false, "join_approval": true, "disappearing_seconds": 604800 }</pre>
+    <pre class="code-block" data-lang="Proses permintaan">{ "device_id": "DEVICE_ID", "action": "approve", "participants": ["628…@s.whatsapp.net"] }   // approve | reject</pre>
+  </div>
+  <p>Mengirim pesan ke grup memakai <code>POST /messages</code> dengan <code>to</code> berisi ID grup (<code>120363…@g.us</code>). Menambah peserta bisa gagal untuk nomor yang membatasi undangan grup (status 403); kirimkan link undangan ke nomor itu.</p>
+</section>
+
+<section id="community">
+  <h2>Community</h2>
+  <div class="ep"><span class="m get">GET</span><span class="p">/api/v1/communities</span><span class="d">Daftar community</span></div>
+  <div class="ep"><span class="m post">POST</span><span class="p">/api/v1/communities</span><span class="d">Buat community (subject, description)</span></div>
+  <div class="ep"><span class="m get">GET</span><span class="p">/api/v1/communities/:id</span><span class="d">Detail, peserta, grup di dalamnya</span></div>
+  <div class="ep"><span class="m patch">PATCH</span><span class="p">/api/v1/communities/:id</span><span class="d">Ubah nama atau deskripsi</span></div>
+  <div class="ep"><span class="m post">POST</span><span class="p">/api/v1/communities/:id/groups</span><span class="d">Buat grup baru di community</span></div>
+  <div class="ep"><span class="m post">POST</span><span class="p">/api/v1/communities/:id/link</span><span class="d">Tautkan grup (group_id); lepas: …/unlink</span></div>
+  <div class="ep"><span class="m post">POST</span><span class="p">/api/v1/communities/:id/participants</span><span class="d">Tambah, keluarkan, jadikan/cabut admin</span></div>
+  <div class="ep"><span class="m post">POST</span><span class="p">/api/v1/communities/join</span><span class="d">Gabung lewat link atau kode</span></div>
+  <div class="ep"><span class="m post">POST</span><span class="p">/api/v1/communities/:id/leave</span><span class="d">Keluar dari community</span></div>
+  <p>Bentuk request sama dengan grup. Fitur community di WhatsApp relatif baru, jadi sebagian aksi bisa ditolak oleh WhatsApp pada akun tertentu.</p>
+</section>
+
+<section id="webhook">
+  <h2>Webhook</h2>
+  <p>Webhook mengirim <code>POST</code> ke URL server Anda setiap kali ada kejadian. Atur di dashboard: <b>Developer → Tambah webhook</b>, pilih device, URL, dan kejadian yang diinginkan. Saat dibuat, Anda mendapat <b>secret</b> untuk verifikasi tanda tangan (tampil sekali).</p>
+  <h3>Header</h3>
+  <table>
+    <tr><th>Header</th><th>Isi</th></tr>
+    <tr><td><code>Content-Type</code></td><td><code>application/json</code></td></tr>
+    <tr><td><code>X-Event</code></td><td>Nama event: <code>message.in</code>, <code>message.status</code>, <code>connection</code>, atau <code>test</code>.</td></tr>
+    <tr><td><code>X-Signature</code></td><td>HMAC-SHA256 (heksadesimal) dari <b>body mentah</b> memakai secret webhook Anda.</td></tr>
+    <tr><td><code>User-Agent</code></td><td><code><%= cfg.APP_NAME %>-Webhook/1.0</code></td></tr>
+  </table>
+
+  <h3>Event <code>message.in</code>: pesan masuk</h3>
+  <div class="ex" data-ex><pre class="code-block" data-lang="Payload">{
+  "event": "message.in",
+  "device_id": "DEVICE_ID",
+  "message_id": "9c1e4f0a-2b7d-4c1a-8e3f-5a6b7c8d9e0f",
+  "wa_message_id": "3EB0A1B2C3D4E5F6A7B8",
+  "from": "6281234567890",
+  "chat": "6281234567890@s.whatsapp.net",
+  "is_group": false,
+  "name": "Budi",
+  "type": "text",
+  "body": "Halo, apakah stok masih ada?",
+  "media_url": null,
+  "mimetype": null,
+  "filename": null,
+  "button_id": null,
+  "latitude": null,
+  "longitude": null,
+  "timestamp": "2026-12-08T07:30:00.000Z"
+}</pre></div>
+  <p>Pada grup, <code>is_group</code> bernilai <code>true</code>, <code>chat</code> berisi ID grup, dan <code>from</code> adalah nomor anggota yang menulis. Saat tombol ditekan: <code>type: "button_reply"</code>, <code>button_id: "datang_1023"</code>, <code>body: "Saya datang"</code>.</p>
+
+  <h3>Event <code>message.status</code>: perubahan centang</h3>
+  <div class="ex" data-ex><pre class="code-block" data-lang="Payload">{
+  "event": "message.status",
+  "device_id": "DEVICE_ID",
+  "message_id": "9c1e4f0a-2b7d-4c1a-8e3f-5a6b7c8d9e0f",
+  "wa_message_id": "3EB0A1B2C3D4E5F6A7B8",
+  "to": "6281234567890",
+  "status": "read",
+  "timestamp": "2026-12-08T07:31:20.000Z"
+}</pre></div>
+  <p><code>status</code> bisa <code>sent</code>, <code>delivered</code>, <code>read</code>, <code>played</code>, atau <code>failed</code> (disertai field <code>error</code>).</p>
+
+  <h3>Event <code>connection</code>: status device</h3>
+  <div class="ex" data-ex><pre class="code-block" data-lang="Payload">{ "event": "connection", "device_id": "DEVICE_ID", "status": "logged_out", "timestamp": "2026-12-08T09:00:00.000Z" }</pre></div>
+  <p><code>status</code>: <code>disconnected</code>, <code>logged_out</code>, atau <code>banned</code>. Berguna untuk memberi tahu tim Anda bahwa nomor perlu scan ulang.</p>
+
+  <h3>Verifikasi tanda tangan</h3>
+  <p>Hitung HMAC-SHA256 dari body <b>mentah</b> (sebelum di-parse JSON) memakai secret, lalu bandingkan dengan <code>X-Signature</code>. Tolak request yang tidak cocok.</p>
+  <div class="ex" data-ex>
+    <pre class="code-block" data-lang="Node.js">const express = require('express');
+const crypto = require('crypto');
+const app = express();
+
+app.post('/webhook', express.raw({ type: 'application/json' }), (req, res) => {
+  const expected = crypto.createHmac('sha256', process.env.WEBHOOK_SECRET).update(req.body).digest('hex');
+  const got = req.get('X-Signature') || '';
+  const valid = got.length === expected.length &amp;&amp; crypto.timingSafeEqual(Buffer.from(got), Buffer.from(expected));
+  if (!valid) return res.sendStatus(401);
+
+  const event = JSON.parse(req.body.toString('utf8'));
+  if (event.event === 'message.in') {
+    console.log(`Pesan dari ${event.from}: ${event.body}`);
+  }
+  res.sendStatus(200); // balas cepat, proses berat di belakang layar
+});</pre>
+    <pre class="code-block" data-lang="PHP">&lt;?php
+$raw = file_get_contents('php://input');
+$expected = hash_hmac('sha256', $raw, getenv('WEBHOOK_SECRET'));
+$got = $_SERVER['HTTP_X_SIGNATURE'] ?? '';
+
+if (!hash_equals($expected, $got)) { http_response_code(401); exit; }
+
+$event = json_decode($raw, true);
+if ($event['event'] === 'message.in') {
+    // proses pesan: $event['from'], $event['body']
+}
+http_response_code(200);</pre>
+    <pre class="code-block" data-lang="Python">import hmac, hashlib, os
+from flask import Flask, request, abort
+
+app = Flask(__name__)
+
+@app.post("/webhook")
+def webhook():
+    raw = request.get_data()
+    expected = hmac.new(os.environ["WEBHOOK_SECRET"].encode(), raw, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, request.headers.get("X-Signature", "")):
+        abort(401)
+    event = request.get_json()
+    if event["event"] == "message.in":
+        print(event["from"], event["body"])
+    return "", 200</pre>
+  </div>
+
+  <h3>Pengiriman ulang &amp; pengujian</h3>
+  <ul>
+    <li>URL harus <b>HTTPS atau HTTP publik</b>. Alamat lokal/jaringan privat (<code>localhost</code>, <code>192.168.x.x</code>, <code>10.x.x.x</code>) ditolak.</li>
+    <li>Balas dengan status <b>2xx</b> dalam <b>10 detik</b>. Selain itu dianggap gagal dan dicoba ulang hingga 3 kali total (jeda 30 detik, lalu 60 detik).</li>
+    <li>Event bisa terkirim lebih dari sekali pada kondisi gagal-coba-ulang. Pakai <code>message_id</code> + <code>status</code> untuk mencegah pemrosesan ganda.</li>
+    <li>Tombol <b>Tes</b> di menu Developer mengirim event <code>test</code> untuk memastikan URL dan verifikasi Anda sudah benar.</li>
+    <li>Saat mengembangkan di komputer lokal, buka tunnel (mis. ngrok atau Cloudflare Tunnel) agar URL Anda bisa dijangkau dari internet.</li>
+  </ul>
+</section>
+
+<section id="batas">
+  <h2>Batas</h2>
+  <table>
+    <tr><th>Batas</th><th>Nilai</th></tr>
+    <tr><td>Rate limit API</td><td>120 request per menit per API key. Lewat dari itu dibalas <code>429</code>.</td></tr>
+    <tr><td>Panjang teks</td><td>4096 karakter.</td></tr>
+    <tr><td>Ukuran file</td><td><%= cfg.MAX_UPLOAD_MB %> MB.</td></tr>
+    <tr><td>Tombol</td><td>Maksimal 3 per pesan, label maksimal 20 karakter.</td></tr>
+    <tr><td>List</td><td>Maksimal 10 baris.</td></tr>
+    <tr><td>Jeda antar pesan</td><td>Acak 3 sampai 8 detik per device (bisa diatur di pengaturan device). Antrean 100 pesan butuh sekitar 5 sampai 13 menit.</td></tr>
+    <tr><td>Retensi log webhook</td><td>14 hari.</td></tr>
+  </table>
+</section>
+
+<section id="praktik">
+  <h2>Praktik terbaik</h2>
+  <p>WhatsApp aktif mendeteksi pengiriman massal yang tidak diinginkan. Nomor yang dilaporkan penerima bisa dibatasi atau diblokir. Beberapa kebiasaan yang menurunkan risiko:</p>
+  <ul>
+    <li><b>Kirim hanya ke orang yang mengharapkan pesan Anda</b> (pelanggan, pasien, pendaftar). Jangan kirim ke daftar nomor yang dibeli atau dikumpulkan sembarangan.</li>
+    <li><b>Hangatkan nomor baru.</b> Mulai dari puluhan pesan per hari, naikkan bertahap selama beberapa minggu.</li>
+    <li><b>Variasikan isi pesan</b>. Sapa dengan nama, sertakan detail unik (nomor pesanan, tanggal). Pesan identik ke ratusan orang mudah ditandai spam.</li>
+    <li><b>Biarkan jeda antar pesan tetap acak.</b> Jangan memperkecilnya hanya demi cepat.</li>
+    <li><b>Sediakan cara berhenti.</b> Hormati permintaan "berhenti" atau "stop", dan jangan kirim lagi ke nomor itu.</li>
+    <li><b>Cek nomor</b> dengan <code>/check-number</code> sebelum kampanye besar.</li>
+    <li><b>Tangani error dengan benar.</b> Coba ulang hanya untuk <code>429</code>/<code>5xx</code> dengan jeda yang makin lama. Error <code>4xx</code> lain berarti request perlu diperbaiki, bukan diulang.</li>
+    <li><b>Simpan <code>id</code> pesan</b> dari respons agar status akhirnya bisa dicocokkan dengan data Anda.</li>
+  </ul>
+  <div class="note info">Layanan ini memakai koneksi WhatsApp Web (bukan WhatsApp Business API resmi dari Meta). Tidak ada jaminan 100% terhadap pembatasan nomor oleh WhatsApp. Gunakan secara bertanggung jawab dan sesuai ketentuan WhatsApp.</div>
+</section>
+
+  </main>
+</div>
+
+<script>
+(function () {
+  if (window.lucide) lucide.createIcons();
+
+  // Tab bahasa + tombol salin pada setiap blok contoh
+  document.querySelectorAll('[data-ex]').forEach(function (ex) {
+    var pres = Array.prototype.slice.call(ex.querySelectorAll('pre[data-lang]'));
+    var bar = document.createElement('div');
+    bar.className = 'ex-bar';
+    pres.forEach(function (p, i) {
+      var b = document.createElement('button');
+      b.textContent = p.dataset.lang;
+      b.className = i === 0 ? 'on' : '';
+      b.onclick = function () {
+        pres.forEach(function (x, j) { x.style.display = j === i ? '' : 'none'; });
+        Array.prototype.forEach.call(bar.querySelectorAll('button:not(.cp)'), function (x, j) { x.classList.toggle('on', j === i); });
+      };
+      bar.appendChild(b);
+      p.style.display = i === 0 ? '' : 'none';
+    });
+    var cp = document.createElement('button');
+    cp.className = 'cp';
+    cp.textContent = 'Salin';
+    cp.onclick = function () {
+      var vis = pres.filter(function (p) { return p.style.display !== 'none'; })[0];
+      var text = vis.textContent;
+      var done = function () { cp.textContent = 'Tersalin ✓'; setTimeout(function () { cp.textContent = 'Salin'; }, 1500); };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done);
+      else { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); done(); }
+    };
+    bar.appendChild(cp);
+    ex.insertBefore(bar, ex.firstChild);
+  });
+
+  // Sorot menu sesuai bagian yang sedang dibaca
+  var links = Array.prototype.slice.call(document.querySelectorAll('#dxNav a[href^="#"]'));
+  var map = {};
+  links.forEach(function (a) { map[a.getAttribute('href').slice(1)] = a; });
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      if (e.isIntersecting && map[e.target.id]) {
+        links.forEach(function (a) { a.classList.remove('on'); });
+        map[e.target.id].classList.add('on');
+      }
+    });
+  }, { rootMargin: '-90px 0px -65% 0px' });
+  document.querySelectorAll('#dxMain section[id]').forEach(function (s) { io.observe(s); });
+
+  // Pencarian sederhana: saring menu dan sembunyikan bagian yang tidak cocok
+  document.getElementById('dxSearch').addEventListener('input', function () {
+    var k = this.value.trim().toLowerCase();
+    document.querySelectorAll('#dxMain section').forEach(function (s) {
+      s.style.display = !k || s.textContent.toLowerCase().indexOf(k) > -1 ? '' : 'none';
+    });
+    links.forEach(function (a) {
+      var s = document.getElementById(a.getAttribute('href').slice(1));
+      a.style.display = !k || (s && s.style.display !== 'none') ? '' : 'none';
+    });
+  });
+
+  document.getElementById('dxMenu').onclick = function () { document.getElementById('dxNav').classList.toggle('open'); };
+  document.getElementById('dxNav').addEventListener('click', function (e) { if (e.target.tagName === 'A') this.classList.remove('open'); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<%- include('_top') %>
+<div class="card">
+  <form class="row" method="get" style="margin-bottom:16px">
+    <input class="input" name="q" placeholder="Cari nama atau nomor" value="<%= f.q %>" style="flex:1;min-width:180px;width:auto">
+    <select class="input" name="label" style="width:auto" onchange="this.form.submit()" aria-label="Label"><option value="">Semua label</option><% labels.forEach(function (l) { %><option value="<%= l.id %>" <%= f.label === l.id ? 'selected' : '' %>><%= l.name %> (<%= Number(l.total) %>)</option><% }) %></select>
+    <select class="input" name="status" style="width:auto" onchange="this.form.submit()" aria-label="Status"><option value="">Semua status</option><option value="in" <%= f.status === 'in' ? 'selected' : '' %>>Berlangganan</option><option value="out" <%= f.status === 'out' ? 'selected' : '' %>>Berhenti</option></select>
+    <button class="btn btn-light" type="submit"><i data-lucide="search"></i><span>Cari</span></button>
+  </form>
+  <div class="row" style="margin-bottom:16px">
+    <button class="btn btn-dark btn-sm" id="cNew"><i data-lucide="plus"></i><span>Tambah kontak</span></button>
+    <button class="btn btn-light btn-sm" id="cImp"><i data-lucide="upload"></i><span>Impor</span></button>
+    <a class="btn btn-light btn-sm" href="/contacts/export?<%= new URLSearchParams({ q: f.q, label: f.label, status: f.status }).toString() %>"><i data-lucide="download"></i><span>Ekspor CSV</span></a>
+    <button class="btn btn-light btn-sm" id="cLab"><i data-lucide="tag"></i><span>Kelola label</span></button>
+    <button class="btn btn-light btn-sm" id="cStop"><i data-lucide="bell-off"></i><span>Berhenti langganan</span></button>
+    <span class="small muted"><%= out.total.toLocaleString('id-ID') %> kontak</span>
+  </div>
+  <% if (!out.rows.length) { %>
+    <div class="empty"><div class="ic"><i data-lucide="contact-round"></i></div><b>Belum ada kontak</b><div class="small" style="margin-top:4px">Kontak tercatat otomatis saat pelanggan mengirim pesan, atau tambahkan sendiri.</div></div>
+  <% } else { %>
+  <div class="table-wrap" style="margin-bottom:0"><table class="table">
+    <thead><tr><th>Kontak</th><th>Label</th><th>Status</th><th>Pesan terakhir</th><th></th></tr></thead>
+    <tbody><% out.rows.forEach(function (c) { %>
+      <tr class="click" data-id="<%= c.id %>"><td><b><%= c.name || (c.is_phone ? '+' + c.contact_key : c.contact_key) %></b><% if (c.name) { %><div class="small muted"><%= c.is_phone ? '+' : '' %><%= c.contact_key %></div><% } %></td>
+        <td><% c.labels.forEach(function (l) { %><span class="lbl-chip lc-<%= l.color %>"><%= l.name %></span> <% }) %></td>
+        <td><% if (c.opted_out) { %><span class="badge b-red">Berhenti</span><% } else { %><span class="badge b-green">Berlangganan</span><% } %></td>
+        <td class="small muted"><%= c.last_message_at ? String(c.last_message_at).slice(0, 16) : '-' %></td>
+        <td><button class="btn btn-danger btn-icon btn-sm" data-del="<%= c.id %>" aria-label="Hapus"><i data-lucide="trash-2"></i></button></td></tr>
+    <% }) %></tbody></table></div>
+  <%- include('_pager') %>
+  <% } %>
+</div>
+<script src="/assets/js/contact-editor.js?v=<%= cfg.VERSI %>"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id); const esc = UI.esc;
+  const STOP = <%- JSON.stringify(stop).replace(/</g, '\\u003c') %>;
+  const COLORS = ['green', 'blue', 'orange', 'pink', 'violet', 'gray'];
+  document.querySelector('.content').addEventListener('click', async (ev) => {
+    const d = ev.target.closest('[data-del]');
+    if (d) {
+      if (!(await UI.confirm({ title: 'Hapus kontak', text: 'Hapus kontak ini beserta label dan datanya? Riwayat chat tidak ikut terhapus. Status berhenti berlangganan juga hilang.', ok: 'Hapus', danger: true }))) return;
+      return UI.run(d, async () => { await UI.api('DELETE', '/ajax/contacts/' + d.dataset.del); location.reload(); });
+    }
+    const r = ev.target.closest('tr[data-id]');
+    if (r) { try { ContactEditor.open((await UI.api('GET', '/ajax/contacts/' + r.dataset.id)).contact, () => location.reload()); } catch (e) { UI.toast(e.message, 'err'); } }
+  });
+  $('cNew').onclick = () => ContactEditor.open({}, () => location.reload());
+  $('cImp').onclick = () => {
+    const m = UI.modal({ title: 'Impor kontak', wide: true, body: `<p class="small muted" style="margin:0 0 10px">Satu kontak per baris: <code>nomor, nama, label1|label2</code>. Nama dan label boleh dikosongkan. Bisa juga memilih berkas CSV dengan urutan kolom yang sama.</p><textarea class="input" id="iT" rows="9" placeholder="081234567890, Budi, Pembeli|VIP"></textarea><div class="row" style="margin-top:10px"><label class="btn btn-light btn-sm" style="cursor:pointer"><i data-lucide="file-up"></i><span>Pilih berkas CSV</span><input type="file" id="iF" accept=".csv,.txt" hidden></label></div>`,
+      actions: [{ label: 'Batal' }, { label: 'Impor', cls: 'btn-dark', onClick: (close, btn) => UI.run(btn, async () => {
+        const r = await UI.api('POST', '/ajax/contacts/import', { text: m.el.querySelector('#iT').value });
+        close(); UI.toast(`${r.added} kontak baru, ${r.updated} diperbarui` + (r.bad_total ? `, ${r.bad_total} baris dilewati` : '')); setTimeout(() => location.reload(), 1400);
+      }) }] });
+    m.el.querySelector('#iF').onchange = function () { const fr = new FileReader(); fr.onload = () => { m.el.querySelector('#iT').value = String(fr.result || '').replace(/^\ufeff/, ''); }; if (this.files[0]) fr.readAsText(this.files[0]); };
+  };
+  $('cLab').onclick = async () => {
+    let labels = (await UI.api('GET', '/ajax/labels')).labels; let changed = false;
+    const m = UI.modal({ title: 'Kelola label', body: '<div id="lL"></div><div class="row" style="flex-wrap:nowrap;margin-top:10px"><input class="input" id="lN" maxlength="40" placeholder="Label baru"><button class="btn btn-dark btn-sm" id="lA" type="button">Tambah</button></div>', onClose: () => { if (changed) location.reload(); } });
+    const box = m.el.querySelector('#lL');
+    const paint = () => { box.innerHTML = labels.map((l) => `<div class="row lb-row" data-id="${l.id}" style="flex-wrap:nowrap;margin-bottom:8px"><button type="button" class="lb-dot lc-${l.color}" data-c="${l.color}" title="Ganti warna" aria-label="Ganti warna"></button><input class="input" maxlength="40" aria-label="Nama label" value="${esc(l.name)}"><span class="small muted" style="min-width:34px;text-align:right">${Number(l.total)}</span><button class="btn btn-danger btn-icon btn-sm" data-x type="button" aria-label="Hapus"><i data-lucide="trash-2"></i></button></div>`).join('') || '<div class="small muted">Belum ada label</div>'; UI.icons(); };
+    const go = async (p) => { try { labels = (await p).labels; changed = true; paint(); } catch (e) { UI.toast(e.message, 'err'); paint(); } };
+    paint();
+    m.el.querySelector('#lA').onclick = () => { const v = m.el.querySelector('#lN'); if (v.value.trim()) go(UI.api('POST', '/ajax/labels', { name: v.value })).then(() => { v.value = ''; }); };
+    box.onchange = (ev) => { const r = ev.target.closest('.lb-row'); go(UI.api('PATCH', '/ajax/labels/' + r.dataset.id, { name: ev.target.value, color: r.querySelector('[data-c]').dataset.c })); };
+    box.onclick = async (ev) => {
+      const r = ev.target.closest('.lb-row'); if (!r) return; const c = ev.target.closest('[data-c]');
+      if (c) go(UI.api('PATCH', '/ajax/labels/' + r.dataset.id, { name: r.querySelector('input').value, color: COLORS[(COLORS.indexOf(c.dataset.c) + 1) % COLORS.length] }));
+      if (ev.target.closest('[data-x]') && await UI.confirm({ title: 'Hapus label', text: 'Label dilepas dari semua kontak. Kontaknya tidak terhapus.', ok: 'Hapus', danger: true })) go(UI.api('DELETE', '/ajax/labels/' + r.dataset.id));
+    };
+  };
+  $('cStop').onclick = () => {
+    const m = UI.modal({ title: 'Berhenti langganan', body: `<p class="small muted" style="margin:0 0 12px">Pelanggan yang membalas persis salah satu kata di bawah tidak akan dikirimi broadcast lagi. Bot dan chat biasa tetap berjalan.</p>
+      <label class="check" style="margin-bottom:14px"><span class="switch"><input type="checkbox" id="oOn" ${STOP.is_enabled ? 'checked' : ''}><span></span></span>Aktif</label>
+      <div class="field"><label>Kata berhenti</label><input class="input" id="oSW" maxlength="200" value="${esc(STOP.stop_words)}"><div class="hint">Pisahkan dengan koma.</div></div>
+      <div class="field"><label>Balasan setelah berhenti</label><textarea class="input" id="oSR" maxlength="500" style="min-height:64px">${esc(STOP.stop_reply)}</textarea></div>
+      <div class="field"><label>Kata berlangganan lagi</label><input class="input" id="oTW" maxlength="200" value="${esc(STOP.start_words)}"></div>
+      <div class="field"><label>Balasan setelah berlangganan lagi</label><textarea class="input" id="oTR" maxlength="500" style="min-height:64px">${esc(STOP.start_reply)}</textarea></div>`,
+      actions: [{ label: 'Batal' }, { label: 'Simpan', cls: 'btn-dark', onClick: (close, btn) => UI.run(btn, async () => {
+        const v = (s) => m.el.querySelector(s);
+        const r = await UI.api('PUT', '/ajax/contacts/optout', { is_enabled: v('#oOn').checked, stop_words: v('#oSW').value, stop_reply: v('#oSR').value, start_words: v('#oTW').value, start_reply: v('#oTR').value });
+        Object.assign(STOP, r.stop); close(); UI.toast('Tersimpan');
+      }) }] });
+  };
+})();
+</script>
+<%- include('_bottom') %>

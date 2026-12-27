@@ -1,0 +1,263 @@
+<%- include('_top') %>
+<div class="grid g-main">
+  <div class="card">
+    <form id="composer" autocomplete="off">
+      <div class="grid g-2" style="gap:14px">
+        <div class="field">
+          <label>Kirim dari device</label>
+          <select class="input" name="device_id" required>
+            <% if (!devices.length) { %><option value="">Belum ada device</option><% } %>
+            <% devices.forEach(function (d) { %>
+              <option value="<%= d.id %>" <%= (preset.device === d.id || (!preset.device && d.status === 'connected')) ? 'selected' : '' %>>
+                <%= d.name %><%= d.phone_number ? ' (+' + d.phone_number + ')' : '' %><%= d.status !== 'connected' ? ' · terputus' : '' %>
+              </option>
+            <% }) %>
+          </select>
+        </div>
+        <div class="field">
+          <label>Nomor tujuan</label>
+          <input class="input" name="to" required value="<%= preset.to %>" placeholder="0812xxxxxxx atau ID grup @g.us">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Jenis pesan</label>
+        <div class="seg" id="typeSeg">
+          <button type="button" data-type="text" class="on"><i data-lucide="type"></i>Teks</button>
+          <button type="button" data-type="image"><i data-lucide="image"></i>Gambar</button>
+          <button type="button" data-type="video"><i data-lucide="video"></i>Video</button>
+          <button type="button" data-type="document"><i data-lucide="file-text"></i>Dokumen</button>
+          <button type="button" data-type="audio"><i data-lucide="mic"></i>Audio</button>
+          <button type="button" data-type="location"><i data-lucide="map-pin"></i>Lokasi</button>
+          <button type="button" data-type="buttons"><i data-lucide="mouse-pointer-click"></i>Tombol</button>
+          <button type="button" data-type="list"><i data-lucide="list"></i>List</button>
+          <button type="button" data-type="poll"><i data-lucide="chart-no-axes-column"></i>Poll</button>
+        </div>
+      </div>
+
+      <div class="field" data-show="media">
+        <label id="mediaLabel">File</label>
+        <div class="row">
+          <label class="btn btn-light" style="cursor:pointer"><i data-lucide="upload"></i>Unggah file<input type="file" id="fileInput" hidden></label>
+          <span class="small muted" id="fileName">atau tempel URL di bawah</span>
+        </div>
+        <input class="input" name="media_url" placeholder="https://..." style="margin-top:8px">
+        <label class="check small hidden" data-show-audio style="margin-top:8px"><input type="checkbox" name="ptt"> Kirim sebagai voice note (file .ogg opus)</label>
+      </div>
+
+      <div class="field" data-show="text">
+        <label id="textLabel">Pesan</label>
+        <textarea class="input" name="text" maxlength="4096" placeholder="Tulis pesan... Format WhatsApp: *tebal* _miring_ ~coret~"></textarea>
+        <div class="row between">
+          <label class="check small" data-show="preview"><input type="checkbox" name="link_preview" checked> Tampilkan preview link</label>
+          <span class="small muted" id="charCount">0 / 4096</span>
+        </div>
+      </div>
+
+      <div class="grid g-3" data-show="location" style="gap:12px">
+        <div class="field"><label>Latitude</label><input class="input" name="latitude" placeholder="-6.2088"></div>
+        <div class="field"><label>Longitude</label><input class="input" name="longitude" placeholder="106.8456"></div>
+        <div class="field"><label>Nama lokasi</label><input class="input" name="location_name" placeholder="Kantor Pusat"></div>
+      </div>
+
+      <div class="field" data-show="poll">
+        <label>Pilihan poll <span class="muted">(2 sampai 12)</span></label>
+        <textarea class="input" id="pollOpts" placeholder="Satu pilihan per baris&#10;Ya&#10;Tidak"></textarea>
+        <label class="check small" style="margin-top:8px"><input type="checkbox" id="pollMulti"> Boleh memilih lebih dari satu</label>
+      </div>
+
+      <div class="field" data-show="footer">
+        <label>Footer <span class="muted">(opsional)</span></label>
+        <input class="input" name="footer" maxlength="60" placeholder="Nama toko / catatan kecil">
+      </div>
+
+      <div data-show="buttons">
+        <div class="row between" style="margin-bottom:8px">
+          <label style="font-weight:500;font-size:13.5px">Tombol (maks. 3)</label>
+          <button type="button" class="btn btn-mint btn-sm" id="addBtn"><i data-lucide="plus"></i>Tambah tombol</button>
+        </div>
+        <div class="btn-rows" id="btnRows"></div>
+        <div class="hint small muted" style="margin-top:8px">Balas cepat: <b>value</b> = ID yang diterima webhook saat diklik. URL: alamat link. Salin: teks yang disalin. Telepon: nomor.</div>
+      </div>
+
+      <div data-show="list">
+        <div class="grid g-2" style="gap:12px">
+          <div class="field"><label>Teks tombol pembuka</label><input class="input" name="button_text" maxlength="20" value="Lihat pilihan"></div>
+          <div class="field"><label>Judul bagian</label><input class="input" name="section_title" maxlength="24" value="Pilihan"></div>
+        </div>
+        <div class="row between" style="margin-bottom:8px">
+          <label style="font-weight:500;font-size:13.5px">Baris pilihan (maks. 10)</label>
+          <button type="button" class="btn btn-mint btn-sm" id="addRow"><i data-lucide="plus"></i>Tambah baris</button>
+        </div>
+        <div class="btn-rows" id="listRows"></div>
+      </div>
+
+      <div class="alert" data-show="btnwarn" style="margin-top:14px">
+        <i data-lucide="flask-conical"></i>
+        <div>Tombol &amp; list memakai fitur tidak resmi WhatsApp. Bila tidak tampil di HP penerima, ganti metode kirim di Device → Pengaturan (Metode A/B).</div>
+      </div>
+
+      <div class="row" style="margin-top:20px">
+        <button class="btn btn-dark" id="sendBtn" type="submit"><i data-lucide="send"></i>Kirim sekarang</button>
+        <span class="small muted">Pesan masuk antrean dan dikirim dengan jeda sesuai pengaturan device.</span>
+      </div>
+    </form>
+  </div>
+
+  <div>
+    <div class="wa-phone">
+      <div class="wa-screen">
+        <div class="wa-top"><div class="av">A</div><div><b style="font-size:14px">Pratinjau</b><div class="small" style="color:var(--green)" id="pvTo">online</div></div></div>
+        <div class="wa-chat" id="preview"></div>
+      </div>
+    </div>
+    <div class="wa-note">Pratinjau perkiraan. Tampilan asli bisa sedikit berbeda di tiap HP.</div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const f = document.getElementById('composer');
+  let type = 'text';
+  const SHOW = {
+    text: ['text', 'preview'], image: ['media', 'text'], video: ['media', 'text'], document: ['media', 'text'], audio: ['media'],
+    location: ['location'], poll: ['text', 'poll'], buttons: ['text', 'footer', 'buttons', 'media', 'btnwarn'], list: ['text', 'footer', 'list', 'btnwarn'],
+  };
+  const MEDIA_LABEL = { image: 'Gambar', video: 'Video', document: 'Dokumen', audio: 'Audio', buttons: 'Gambar header (opsional)' };
+
+  function setType(t) {
+    type = t;
+    document.querySelectorAll('#typeSeg button').forEach((b) => b.classList.toggle('on', b.dataset.type === t));
+    document.querySelectorAll('[data-show]').forEach((el) => el.classList.toggle('hidden', !SHOW[t].includes(el.dataset.show)));
+    document.querySelector('[data-show-audio]').classList.toggle('hidden', t !== 'audio');
+    document.getElementById('mediaLabel').textContent = MEDIA_LABEL[t] || 'File';
+    document.getElementById('textLabel').textContent = ['image', 'video', 'document'].includes(t) ? 'Caption (opsional)' : (t === 'poll' ? 'Pertanyaan' : 'Pesan');
+    if (t === 'buttons' && !document.querySelector('#btnRows .btn-row')) addButton('reply', 'Konfirmasi', 'konfirmasi');
+    if (t === 'list' && !document.querySelector('#listRows .btn-row')) { addListRow('Paket A', 'paket_a', ''); addListRow('Paket B', 'paket_b', ''); }
+    render();
+  }
+  document.querySelectorAll('#typeSeg button').forEach((b) => b.onclick = () => setType(b.dataset.type));
+
+  function addButton(t = 'reply', label = '', value = '') {
+    const rows = document.getElementById('btnRows');
+    if (rows.children.length >= 3) return UI.toast('Maksimal 3 tombol', 'err');
+    const row = document.createElement('div');
+    row.className = 'btn-row';
+    row.innerHTML = `<select class="input" data-k="type">
+        <option value="reply">Balas cepat</option><option value="url">Buka link</option><option value="copy">Salin kode</option><option value="call">Telepon</option>
+      </select>
+      <input class="input" data-k="label" maxlength="20" placeholder="Label tombol" value="${UI.esc(label)}">
+      <input class="input" data-k="value" placeholder="ID / URL / kode / nomor" value="${UI.esc(value)}">
+      <button type="button" class="btn btn-light btn-icon" data-del><i data-lucide="x"></i></button>`;
+    row.querySelector('[data-k="type"]').value = t;
+    rows.appendChild(row);
+    UI.icons();
+    render();
+  }
+  function addListRow(title = '', id = '', desc = '') {
+    const rows = document.getElementById('listRows');
+    if (rows.children.length >= 10) return UI.toast('Maksimal 10 baris', 'err');
+    const row = document.createElement('div');
+    row.className = 'btn-row';
+    row.style.gridTemplateColumns = '1fr 1fr 1.3fr auto';
+    row.innerHTML = `<input class="input" data-k="title" maxlength="24" placeholder="Judul" value="${UI.esc(title)}">
+      <input class="input" data-k="id" maxlength="100" placeholder="ID baris" value="${UI.esc(id)}">
+      <input class="input" data-k="description" maxlength="72" placeholder="Keterangan (opsional)" value="${UI.esc(desc)}">
+      <button type="button" class="btn btn-light btn-icon" data-del><i data-lucide="x"></i></button>`;
+    rows.appendChild(row);
+    UI.icons();
+    render();
+  }
+  document.getElementById('addBtn').onclick = () => addButton();
+  document.getElementById('addRow').onclick = () => addListRow();
+  f.addEventListener('click', (e) => { const d = e.target.closest('[data-del]'); if (d) { d.parentElement.remove(); render(); } });
+  f.addEventListener('input', render);
+  f.addEventListener('change', render);
+
+  document.getElementById('fileInput').onchange = function () {
+    const file = this.files[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append('file', file);
+    document.getElementById('fileName').textContent = 'Mengunggah ' + file.name + '...';
+    UI.api('POST', '/ajax/upload', fd).then((r) => {
+      f.media_url.value = r.media_url;
+      f.dataset.filename = r.filename;
+      f.dataset.mimetype = r.mimetype;
+      document.getElementById('fileName').textContent = r.filename;
+      render();
+    }).catch((e) => { document.getElementById('fileName').textContent = 'Gagal: ' + e.message; UI.toast(e.message, 'err'); });
+    this.value = '';
+  };
+
+  function collect() {
+    const v = (n) => (f[n] ? f[n].value.trim() : '');
+    const p = { device_id: v('device_id'), to: v('to'), type, text: v('text') };
+    if (['image', 'video', 'document', 'audio', 'buttons'].includes(type) && v('media_url')) {
+      p.media_url = v('media_url');
+      if (f.dataset.filename) p.filename = f.dataset.filename;
+      if (f.dataset.mimetype) p.mimetype = f.dataset.mimetype;
+    }
+    if (type === 'audio') p.ptt = f.ptt.checked;
+    if (type === 'text') p.link_preview = f.link_preview.checked;
+    if (type === 'location') Object.assign(p, { latitude: v('latitude'), longitude: v('longitude'), location_name: v('location_name') });
+    if (type === 'poll') { p.options = document.getElementById('pollOpts').value.split('\n').map((x) => x.trim()).filter(Boolean); p.multiple = document.getElementById('pollMulti').checked; }
+    if (type === 'buttons' || type === 'list') p.footer = v('footer');
+    if (type === 'buttons') {
+      p.buttons = [...document.querySelectorAll('#btnRows .btn-row')].map((r) => ({
+        type: r.querySelector('[data-k="type"]').value, label: r.querySelector('[data-k="label"]').value.trim(), value: r.querySelector('[data-k="value"]').value.trim(),
+      }));
+    }
+    if (type === 'list') {
+      p.button_text = v('button_text');
+      p.sections = [{ title: v('section_title') || 'Pilihan', rows: [...document.querySelectorAll('#listRows .btn-row')].map((r) => ({
+        title: r.querySelector('[data-k="title"]').value.trim(), id: r.querySelector('[data-k="id"]').value.trim(), description: r.querySelector('[data-k="description"]').value.trim(),
+      })) }];
+    }
+    return p;
+  }
+
+  const wa = (s) => UI.esc(s).replace(/\*(.+?)\*/g, '<b>$1</b>').replace(/_(.+?)_/g, '<i>$1</i>').replace(/~(.+?)~/g, '<s>$1</s>');
+  const BTN_ICON = { reply: 'reply', url: 'external-link', copy: 'copy', call: 'phone' };
+  const now = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+  function render() {
+    const p = collect();
+    document.getElementById('charCount').textContent = (p.text || '').length + ' / 4096';
+    document.getElementById('pvTo').textContent = p.to ? p.to : 'online';
+    let inner = '';
+    const isImg = p.media_url && (type === 'image' || type === 'buttons');
+    if (isImg) inner += `<div class="media"><img src="${UI.esc(p.media_url)}" onerror="this.remove()" alt=""></div>`;
+    else if (type === 'image' || type === 'video') inner += `<div class="media"><i data-lucide="${type === 'video' ? 'play-circle' : 'image'}" style="width:36px;height:36px"></i></div>`;
+    if (type === 'document') inner += `<div class="doc"><i data-lucide="file-text" style="width:28px;height:28px;color:#e5484d"></i><span>${UI.esc(p.filename || 'dokumen.pdf')}</span></div>`;
+    if (type === 'audio') inner += `<div class="doc"><i data-lucide="${p.ptt ? 'mic' : 'music'}" style="width:24px;height:24px;color:#12a565"></i><span>${p.ptt ? 'Voice note' : 'Audio'}</span></div>`;
+    if (type === 'location') inner += `<div class="media" style="background:linear-gradient(135deg,#dbe9f6,#b9d6ef);color:#1786bb"><i data-lucide="map-pin" style="width:36px;height:36px"></i></div><b>${UI.esc(p.location_name || 'Lokasi')}</b>`;
+    if (type === 'poll') inner += `<div><b>📊 ${UI.esc(p.text || 'Pertanyaan poll')}</b>${(p.options || []).map((o) => `<div style="margin-top:6px;padding:6px 10px;border:1px solid rgba(0,0,0,.12);border-radius:8px">${UI.esc(o)}</div>`).join('')}</div>`;
+    else if (p.text) inner += `<div>${wa(p.text)}</div>`;
+    else if (!['image', 'video', 'document', 'audio', 'location'].includes(type)) inner += '<div class="muted">Tulis pesan...</div>';
+    if (p.footer) inner += `<div class="foot">${UI.esc(p.footer)}</div>`;
+    inner += `<div class="time">${now} ${UI.ticks('read').replace('Dibaca', '')}</div>`;
+    let html = `<div class="wa-bubble">${inner}</div>`;
+    if (type === 'buttons' && p.buttons.length) {
+      html += '<div class="wa-btns">' + p.buttons.map((b) => `<span><i data-lucide="${BTN_ICON[b.type]}" style="width:14px;height:14px"></i>${UI.esc(b.label || 'Tombol')}</span>`).join('') + '</div>';
+    }
+    if (type === 'list') html += `<div class="wa-btns"><span><i data-lucide="list" style="width:14px;height:14px"></i>${UI.esc(p.button_text || 'Lihat pilihan')}</span></div>`;
+    document.getElementById('preview').innerHTML = html;
+    UI.icons();
+  }
+
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('sendBtn');
+    UI.run(btn, async () => {
+      const r = await UI.api('POST', '/ajax/messages', collect());
+      UI.toast('Pesan masuk antrean. Pantau statusnya di Riwayat.');
+      if (type === 'text') { f.text.value = ''; render(); }
+      return r;
+    });
+  });
+
+  setType('text');
+})();
+</script>
+<%- include('_bottom') %>

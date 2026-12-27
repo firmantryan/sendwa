@@ -1,0 +1,49 @@
+{
+  "name": "sendwa",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Self-hosted WhatsApp gateway and chatbot builder: multi-device, REST API, webhooks, visual bot editor, AI replies, team inbox.",
+  "license": "AGPL-3.0-only",
+  "author": "PT Arimbi Technology Indonesia",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "test": "node --test --test-concurrency=1 test/unit.test.js test/integration.test.js",
+    "reset-password": "node scripts/reset-password.js"
+  },
+  "keywords": [
+    "whatsapp",
+    "whatsapp-api",
+    "whatsapp-gateway",
+    "chatbot",
+    "baileys",
+    "self-hosted",
+    "n8n",
+    "ai"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "7.1.1",
+    "bcryptjs": "^2.4.3",
+    "dotenv": "^16.4.5",
+    "ejs": "^3.1.10",
+    "express": "^4.21.2",
+    "express-mysql-session": "^3.0.3",
+    "express-session": "^1.18.1",
+    "multer": "^2.0.0",
+    "mysql2": "^3.11.5",
+    "pino": "^9.5.0",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.1"
+  },
+  "homepage": "https://github.com/firmantrianhidayat-gif/sendwa",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/firmantrianhidayat-gif/sendwa.git"
+  },
+  "overrides": {
+    "mysql2": "$mysql2"
+  }
+}

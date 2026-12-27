@@ -1,0 +1,121 @@
+<%- include('_top') %>
+<style>
+  .n8-step{display:grid;grid-template-columns:1fr;gap:14px}
+  .n8-step img{width:100%;height:auto;border-radius:12px;border:1px solid rgba(0,0,0,.06);display:block}
+  .n8-num{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;font-weight:600;font-size:14px;margin-right:10px}
+  .n8-code{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#0d1613;color:#d8fbe9;border-radius:10px;padding:10px 12px;font-family:ui-monospace,Consolas,monospace;font-size:13px;margin:8px 0}
+  .n8-code button{flex:none}
+  .n8-cap{font-size:12px;color:var(--muted,#7a8290);margin-top:-6px}
+  .n8-list{margin:8px 0 0;padding-left:20px;display:grid;gap:6px;font-size:14px}
+  @media (min-width:1000px){.n8-step.two{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:start}}
+</style>
+
+<div class="card" style="background:var(--ink);color:#fff">
+  <div class="row between" style="gap:14px;flex-wrap:wrap">
+    <div>
+      <b style="font-size:18px">Pasang node SendWA di n8n</b>
+      <div class="small" style="opacity:.75;margin-top:4px">Tanpa kode dan tanpa HTTP Request. Pilih nomor, isi tujuan dan pesan, selesai.</div>
+    </div>
+    <a class="btn btn-sm" style="background:var(--green-2);color:#06331f" href="/developer"><i data-lucide="key-round"></i><span>Buat API key</span></a>
+  </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <div class="card-head"><h3>Yang Anda butuhkan</h3></div>
+  <ul class="n8-list">
+    <li>n8n versi <b>self-hosted</b> (n8n Cloud belum mendukung node komunitas yang belum terverifikasi).</li>
+    <li>Satu device SendWA berstatus <b>Terhubung</b> (<a href="/devices">cek di menu Device</a>).</li>
+    <li>Satu <b>API key</b> dari menu <a href="/developer">Developer</a>.</li>
+  </ul>
+  <div class="small" style="margin-top:12px;opacity:.7">Gambar di bawah adalah ilustrasi tampilan n8n. Posisi menu bisa sedikit berbeda di versi n8n Anda.</div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <div class="card-head"><h3><span class="n8-num">1</span>Pasang node komunitas</h3></div>
+  <div class="n8-step two">
+    <div>
+      <ol class="n8-list" style="padding-left:18px">
+        <li>Di n8n klik <b>Settings</b> (1), lalu <b>Community nodes</b> (2).</li>
+        <li>Klik <b>Install a community node</b> (3).</li>
+        <li>Pada kolom nama paket ketik:
+          <div class="n8-code"><span>n8n-nodes-sendwa</span><button class="btn btn-light btn-sm" data-copy="n8n-nodes-sendwa"><i data-lucide="copy"></i><span>Salin</span></button></div>
+        </li>
+        <li>Centang kotak peringatan (2), lalu klik <b>Install</b> (3). Tunggu sampai muncul tulisan berhasil.</li>
+      </ol>
+    </div>
+    <div>
+      <img src="/assets/img/n8n/1-settings.svg" alt="Menu Settings, Community nodes di n8n" loading="lazy">
+      <div style="height:12px"></div>
+      <img src="/assets/img/n8n/2-install.svg" alt="Dialog install node komunitas" loading="lazy">
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <div class="card-head"><h3><span class="n8-num">2</span>Buat credential SendWA</h3></div>
+  <div class="n8-step two">
+    <div>
+      <ol class="n8-list" style="padding-left:18px">
+        <li>Tambahkan node <b>SendWA</b> ke workflow, lalu pada kolom Credential pilih <b>Create new credential</b>.</li>
+        <li>Isi <b>Base URL</b> (1):
+          <div class="n8-code"><span><%= base %></span><button class="btn btn-light btn-sm" data-copy="<%= base %>"><i data-lucide="copy"></i><span>Salin</span></button></div>
+        </li>
+        <li>Isi <b>API Key</b> (2) dengan key dari menu <a href="/developer">Developer</a>. Key hanya tampil sekali saat dibuat, jadi simpan baik-baik.</li>
+        <li>Klik <b>Save</b> (3). Jika benar, n8n menampilkan pesan koneksi berhasil.</li>
+      </ol>
+    </div>
+    <img src="/assets/img/n8n/3-credential.svg" alt="Form credential SendWA API" loading="lazy">
+  </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <div class="card-head"><h3><span class="n8-num">3</span>Kirim pesan pertama</h3></div>
+  <div class="n8-step two">
+    <div>
+      <ol class="n8-list" style="padding-left:18px">
+        <li>Buat workflow baru, tambahkan trigger <b>Manual</b>, lalu sambungkan node <b>SendWA</b> (1).</li>
+        <li>Pada <b>Device</b> (2) pilih nomor pengirim dari daftar.</li>
+        <li>Isi <b>To</b> (3) dengan nomor tujuan, misalnya <code>081234567890</code>. Gunakan nomor Anda sendiri untuk uji coba.</li>
+        <li>Pilih <b>Message Type</b> <i>Text</i> dan isi <b>Text</b> (4), lalu klik <b>Execute step</b>.</li>
+      </ol>
+      <div class="small" style="margin-top:10px">Jenis lain: gambar, video, dokumen, audio, lokasi, tombol, dan list. Untuk file dari node sebelumnya, pilih <b>Media Source → Binary File</b>.</div>
+    </div>
+    <img src="/assets/img/n8n/4-send.svg" alt="Node SendWA mengirim pesan teks" loading="lazy">
+  </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <div class="card-head"><h3><span class="n8-num">4</span>Terima pesan masuk (bot)</h3></div>
+  <div class="n8-step two">
+    <div>
+      <ol class="n8-list" style="padding-left:18px">
+        <li>Tambahkan node <b>SendWA Trigger</b> (1) sebagai awal workflow.</li>
+        <li>Pilih <b>Device</b> (2) dan <b>Events</b> (3), biasanya <i>Message Received</i>.</li>
+        <li>Sambungkan ke node <b>SendWA</b> untuk membalas. Nomor pengirim ada di <code>{{ $json.from }}</code> dan isi pesan di <code>{{ $json.body }}</code>.</li>
+        <li>Aktifkan workflow dengan tombol <b>Active</b> (4). Webhook didaftarkan otomatis ke SendWA, jadi Anda tidak perlu menyalin URL apa pun.</li>
+      </ol>
+      <div class="small" style="margin-top:10px">Syarat: n8n Anda harus bisa diakses dari internet lewat alamat https publik. Alamat localhost atau jaringan privat ditolak.</div>
+    </div>
+    <img src="/assets/img/n8n/5-trigger.svg" alt="Node SendWA Trigger" loading="lazy">
+  </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <div class="card-head"><h3>Jika ada masalah</h3></div>
+  <div class="table-wrap"><table class="table">
+    <tr><th>Gejala</th><th>Solusi</th></tr>
+    <tr><td>Node SendWA tidak muncul setelah install</td><td>Restart n8n, lalu muat ulang halaman. Pastikan n8n self-hosted dan mengizinkan node komunitas.</td></tr>
+    <tr><td>Test credential gagal (401)</td><td>API key salah atau sudah dicabut. Buat key baru di menu Developer.</td></tr>
+    <tr><td>Daftar Device kosong</td><td>Belum ada device. Tambahkan dan scan QR di menu <a href="/devices">Device</a>.</td></tr>
+    <tr><td>Trigger gagal diaktifkan</td><td>Alamat n8n belum bisa diakses dari internet lewat https.</td></tr>
+    <tr><td>Pesan stuck <i>queued</i></td><td>Device sedang terputus. Pesan akan terkirim setelah device terhubung kembali.</td></tr>
+  </table></div>
+  <div style="display:flex;gap:10px;padding-top:26px;flex-wrap:wrap">
+    <a class="btn btn-light btn-sm" href="/docs#n8n"><i data-lucide="book-open"></i><span>Panduan lengkap &amp; workflow siap import</span></a>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('[data-copy]').forEach(function (b) { b.addEventListener('click', function () { UI.copy(b.getAttribute('data-copy')); }); });
+</script>
+<%- include('_bottom') %>

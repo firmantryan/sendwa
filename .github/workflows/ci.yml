@@ -1,0 +1,49 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+        db: ["mariadb:10.6", "mariadb:11.4", "mysql:8.0"]
+    services:
+      db:
+        image: ${{ matrix.db }}
+        env:
+          MYSQL_DATABASE: sendwa_test
+          MYSQL_USER: sendwa
+          MYSQL_PASSWORD: test
+          MYSQL_ROOT_PASSWORD: root
+        ports: ["3306:3306"]
+    env:
+      DB_HOST: 127.0.0.1
+      DB_USER: sendwa
+      DB_PASS: test
+      TEST_DB_NAME: sendwa_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - name: Wait for the database
+        run: |
+          for i in $(seq 60); do
+            node -e "require('mysql2/promise').createConnection({host:'127.0.0.1',user:'sendwa',password:'test',database:'sendwa_test'}).then(c=>c.end()).catch(()=>process.exit(1))" && exit 0
+            sleep 2
+          done
+          exit 1
+      - run: npm test
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build .

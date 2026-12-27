@@ -1,0 +1,56 @@
+<%- include('_auth') %>
+      <% if (pending2fa) { %>
+      <h1><%- t("Verifikasi dua langkah") %></h1>
+      <p class="muted" style="margin:0 0 22px"><%- t("Buka aplikasi <b>Google Authenticator</b> di HP Anda dan masukkan kode 6 digit untuk ") %><%= cfg.APP_NAME %>.</p>
+      <form id="f2" novalidate>
+        <div class="field"><label><%- t("Kode verifikasi") %></label><input class="input" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="20" placeholder="123456" autofocus style="letter-spacing:.2em;font-size:20px;text-align:center"></div>
+        <button class="btn btn-dark btn-block" id="go2" style="padding:13px"><%- t("Verifikasi &amp; masuk") %></button>
+      </form>
+      <p class="muted" style="font-size:13px;margin-top:16px;text-align:center"><%- t("HP hilang? Masukkan <b>kode pemulihan</b> (contoh: A1B2C-3D4E5) pada kolom di atas.") %></p>
+      <p style="text-align:center;margin-top:14px"><a href="#" id="cancel2fa" class="small muted"><%- t("← Kembali ke halaman masuk") %></a></p>
+    </div>
+  </div>
+</div>
+<script>
+  UI.icons();
+  document.getElementById('f2').addEventListener('submit', function (e) {
+    e.preventDefault();
+    const code = document.getElementById('code').value.trim();
+    if (!code) return UI.toast(<%- tj("Masukkan kode dari Google Authenticator") %>, 'err');
+    UI.run(document.getElementById('go2'), async () => {
+      try { const r = await UI.api('POST', '/auth/2fa', { code: code }); location.href = r.redirect || '/'; }
+      catch (err) { document.getElementById('code').select(); throw err; }
+    });
+  });
+  document.getElementById('cancel2fa').addEventListener('click', async function (e) {
+    e.preventDefault();
+    await UI.api('POST', '/auth/2fa/cancel').catch(function () {});
+    location.href = '/login';
+  });
+</script>
+</body>
+</html>
+<% } else { %>
+      <h1><%- t("Selamat datang kembali") %></h1>
+      <p class="muted" style="margin:0 0 26px"><%- t("Masuk untuk mengelola nomor WhatsApp Anda.") %></p>
+      <form id="f" novalidate>
+        <div class="field"><label>Email</label><input class="input" type="email" name="email" required autocomplete="email" placeholder="nama@email.com"></div>
+        <div class="field"><label>Password</label><input class="input" type="password" name="password" required autocomplete="current-password" placeholder="••••••••"></div>
+        <button class="btn btn-dark btn-block" id="go" style="padding:13px"><%- t("Masuk") %></button>
+      </form>
+      <%- include('_google', { mode: 'login' }) %>
+    </div>
+  </div>
+</div>
+<script>
+  UI.icons();
+  document.getElementById('f').addEventListener('submit', function (e) {
+    e.preventDefault();
+    const btn = document.getElementById('go');
+    const data = Object.fromEntries(new FormData(this));
+    UI.run(btn, async () => { const r = await UI.api('POST', '/auth/login', data); if (r.need2fa) { location.reload(); return; } location.href = r.redirect || '/'; });
+  });
+</script>
+</body>
+</html>
+<% } %>

@@ -1,0 +1,30 @@
+// Terjemahan temuan pemeriksaan alur dan catatan uji coba (kalimat dengan nama kotak di dalamnya)
+const RULES = [
+  [/^Mode tes aktif:.*$/, 'Test mode is on: the bot only replies to the numbers listed in Settings. Turn test mode off to reply to all customers.'],
+  [/^Node Mulai tidak ada$/, 'The Start box is missing'],
+  [/^Node Mulai belum tersambung ke pesan pertama$/, 'Start is not connected to the first message'],
+  [/^Pengaturan "jika tidak cocok → AI" dipilih tetapi belum ada kotak AI.*$/, '"Answer with AI" is selected for unmatched messages, but no AI box is marked as the backup answerer. Open an AI box and tick that option.'],
+  [/^Pengaturan "jika tidak cocok → AI" dipilih tetapi belum ada model AI aktif.*$/, '"Answer with AI" is selected for unmatched messages, but no AI model is active. The bot will repeat the menu instead.'],
+  [/" tidak terhubung dari Mulai \/ kata kunci global, tidak akan pernah dijalankan$/, '" is not reachable from Start or a global keyword, so it will never run'],
+  [/: berkas belum diunggah$/, ': no file uploaded yet'], [/: isi pesan masih kosong$/, ': the message is empty'], [/: belum ada tombol$/, ': no buttons yet'], [/: belum ada baris list$/, ': no list rows yet'],
+  [/: aturan "langsung lanjut" membuat aturan lain di kotak ini tidak terpakai$/, ': the "continue immediately" rule means the other rules of this box are never used'],
+  [/: pilihan "(.*)" belum punya tujuan$/, ': option "$1" leads nowhere'], [/: kasus "(.*)" belum punya tujuan$/, ': case "$1" leads nowhere'], [/: jalur "(.*)" belum punya tujuan$/, ': path "$1" leads nowhere'],
+  [/: belum ada model AI aktif \(tab Model AI\)$/, ': no active AI model (AI Models tab)'], [/: URL webhook kosong atau tidak valid$/, ': the webhook URL is empty or invalid'], [/: belum punya aturan$/, ': has no rules yet'],
+  [/: belum ada kondisi$/, ': no conditions yet'], [/: belum ada kasus$/, ': no cases yet'],
+  [/: jalur "Lainnya" belum tersambung, .*$/, ': the "Other" path is not connected, so unmatched messages use the "no matching rule" setting'],
+  [/: jalur "Ya" belum tersambung$/, ': the "Yes" path is not connected'], [/: jalur "Tidak" belum tersambung$/, ': the "No" path is not connected'], [/: jalur "Terjawab" belum tersambung$/, ': the "Answered" path is not connected'],
+  [/: jalur "Tidak dibalas" belum tersambung$/, ': the "No reply" path is not connected'], [/: jalur "Buka" belum tersambung$/, ': the "Open" path is not connected'], [/: jalur "Tutup" belum tersambung$/, ': the "Closed" path is not connected'],
+  [/: jalur "Ditemukan" belum tersambung$/, ': the "Found" path is not connected'], [/: jalur "Tidak ditemukan" belum tersambung$/, ': the "Not found" path is not connected'],
+  [/: pertanyaan masih kosong$/, ': the question is empty'], [/: nama data untuk menyimpan jawaban belum diisi$/, ': no field name to store the answer'], [/: jam buka belum diisi$/, ': no opening hours yet'],
+  [/: nama data belum diisi$/, ': the field name is empty'], [/: nama label belum diisi$/, ': the label name is empty'], [/: nama form belum diisi$/, ': the form name is empty'], [/: belum tersambung ke kotak berikutnya$/, ': not connected to a next box'],
+  [/: minimal 2 jalur$/, ': needs at least 2 paths'], [/: semua bobot jalur 0$/, ': every path has weight 0'],
+  [/: kata kunci global tidak boleh bersyarat "selalu"\/"pilihan"$/, ': global keywords cannot use "always" or "option" rules'], [/: kata yang dicocokkan masih kosong$/, ': the text to match is empty'],
+  [/: pola regex tidak valid atau terlalu berat$/, ': the regex is invalid or too heavy'], [/: tombol\/pilihan yang dituju sudah tidak ada$/, ': the chosen button or option no longer exists'],
+  [/: kondisi "(.*)" (.*)$/, ': condition "$1" $2'], [/: kasus "(.*)" (.*)$/, ': case "$1" $2'],
+  [/nilai yang dibandingkan masih kosong$/, 'has no value to compare'], [/pola regex tidak valid atau terlalu berat$/, 'has an invalid or too heavy regex'], [/format jam harus seperti (.*)$/, 'needs a time like $1'], [/format harus seperti 1-5$/, 'needs a range like 1-5'], [/harus berupa angka$/, 'must be a number'],
+  // catatan uji coba
+  [/ \(jalur belum tersambung\)$/, ' (path not connected)'], [/: Tidak ditemukan$/i, ': not found'], [/: ditemukan$/, ': found'], [/: buka$/, ': open'], [/: tutup$/, ': closed'],
+  [/^Data tersimpan: /, 'Data saved: '], [/^Gagal menyimpan data: /, 'Could not save data: '], [/^Webhook gagal: /, 'Webhook failed: '], [/simulasi: webhook ke (.*) tidak dipanggil/, 'simulation: webhook to $1 not called'],
+  [/: tidak ada kasus yang cocok/, ': no case matched'], [/: Ya$/, ': Yes'], [/: Tidak$/, ': No'], [/: Lainnya$/, ': Other'],
+];
+module.exports = (s) => RULES.reduce((x, [re, to]) => x.replace(re, to), String(s == null ? '' : s));

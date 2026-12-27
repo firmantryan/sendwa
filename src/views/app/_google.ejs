@@ -1,0 +1,26 @@
+<% if (cfg.GOOGLE_CLIENT_ID) { %>
+<div class="or-line"><span><%- t("atau") %></span></div>
+<div id="gBtn" style="display:flex;justify-content:center;min-height:44px"></div>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+  (function () {
+    function init() {
+      if (!window.google || !google.accounts) return setTimeout(init, 200);
+      google.accounts.id.initialize({
+        client_id: <%- JSON.stringify(cfg.GOOGLE_CLIENT_ID) %>,
+        ux_mode: 'popup',
+        callback: async function (resp) {
+          try {
+            const r = await UI.api('POST', '/auth/google', { credential: resp.credential });
+            if (r.need2fa) { location.href = '/login'; return; }
+            location.href = r.redirect || '/';
+          } catch (e) { UI.toast(e.message || <%- tj("Gagal masuk dengan Google") %>, 'err'); }
+        },
+      });
+      const box = document.getElementById('gBtn');
+      google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', shape: 'pill', text: 'signin_with', logo_alignment: 'left', width: Math.min(380, box.parentElement.clientWidth || 360) });
+    }
+    init();
+  })();
+</script>
+<% } %>

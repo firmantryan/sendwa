@@ -1,0 +1,110 @@
+<%- include('_top') %>
+<%
+  const maxDay = Math.max(1, ...days.map(d => d.total));
+  const readPct = today.total ? Math.round(today.dibaca / today.total * 100) : 0;
+  const connected = devices.filter(d => d.status === 'connected').length;
+  const dayName = (s) => new Date(s + 'T00:00:00' + cfg.UTC_OFFSET).toLocaleDateString('id-ID', { weekday: 'short' });
+  const peer = (m) => m.remote_phone || (m.remote_jid.endsWith('@g.us') ? 'Grup' : jidToPhone(m.remote_jid));
+%>
+
+<% if (!devices.length) { %>
+  <div class="card" style="margin-bottom:18px;background:linear-gradient(135deg,#0d1613,#173329);color:#fff">
+    <div class="row between">
+      <div>
+        <h2 style="margin:0 0 6px;font-size:22px;font-weight:600">Hubungkan nomor WhatsApp pertama Anda</h2>
+        <p style="margin:0;color:#b2c4bc">Tambah device lalu scan QR dari menu Perangkat tertaut di HP. Hanya butuh satu menit.</p>
+      </div>
+      <a class="btn" style="background:#fff;color:#0d1613" href="/devices"><i data-lucide="qr-code"></i>Tambah device</a>
+    </div>
+  </div>
+<% } %>
+
+<div class="grid g-4">
+  <div class="card stat dark">
+    <div class="ic"><i data-lucide="send"></i></div>
+    <div class="val"><%= today.total.toLocaleString('id-ID') %></div>
+    <div class="lbl">Pesan terkirim hari ini</div>
+  </div>
+  <div class="card stat">
+    <div class="ic" style="background:#e3f4fd;color:#1786bb"><i data-lucide="check-check"></i></div>
+    <div class="val"><%= readPct %>%</div>
+    <div class="lbl">Tingkat dibaca (<%= today.dibaca.toLocaleString('id-ID') %> pesan)</div>
+  </div>
+  <div class="card stat">
+    <div class="ic" style="background:#eeecfe;color:#5a4bd8"><i data-lucide="inbox"></i></div>
+    <div class="val"><%= unread.toLocaleString('id-ID') %></div>
+    <div class="lbl">Pesan masuk belum dibaca</div>
+  </div>
+  <div class="card stat">
+    <div class="ic" style="background:#fff3e0;color:#c26d00"><i data-lucide="smartphone"></i></div>
+    <div class="val"><%= connected %><span class="muted" style="font-size:20px"> / <%= devices.length %></span></div>
+    <div class="lbl">Device terhubung</div>
+  </div>
+</div>
+
+<div class="grid g-main" style="margin-top:18px">
+  <div class="card">
+    <div class="card-head">
+      <h2>Aktivitas 7 hari</h2>
+      <div class="legend"><span><i style="background:var(--mint-2)"></i>Terkirim</span><span><i style="background:var(--green)"></i>Dibaca</span></div>
+    </div>
+    <div class="bars">
+      <% days.forEach(function (d) { const h = Math.round(d.total / maxDay * 100); const r = d.total ? Math.round(d.dibaca / d.total * 100) : 0; %>
+        <div class="col" title="<%= d.d %>: <%= d.total %> terkirim, <%= d.dibaca %> dibaca">
+          <small><%= d.total %></small>
+          <div class="stackbar" style="height:<%= Math.max(3, h) %>%"><i style="height:<%= r %>%"></i></div>
+          <small><%= dayName(d.d) %></small>
+        </div>
+      <% }) %>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Device</h2><a class="btn btn-light btn-sm" href="/devices">Kelola</a></div>
+    <% if (!devices.length) { %>
+      <div class="empty"><div class="ic"><i data-lucide="smartphone"></i></div>Belum ada device.</div>
+    <% } %>
+    <div class="stack" style="gap:10px">
+      <% devices.forEach(function (d) { %>
+        <div class="row between" style="padding:10px 12px;background:#f6faf8;border-radius:14px">
+          <div class="row" style="gap:12px">
+            <div class="device-ic" style="width:38px;height:38px;border-radius:12px"><i data-lucide="smartphone"></i></div>
+            <div><b><%= d.name %></b><div class="small muted"><%= d.phone_number ? '+' + d.phone_number : 'Belum ditautkan' %></div></div>
+          </div>
+          <% if (d.status === 'connected') { %><span class="badge b-green">Terhubung</span>
+          <% } else if (d.status === 'connecting' || d.status === 'qr') { %><span class="badge b-amber">Menyambung</span>
+          <% } else { %><span class="badge b-gray">Terputus</span><% } %>
+        </div>
+      <% }) %>
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:18px">
+  <div class="card-head"><h2>Aktivitas terbaru</h2><a class="btn btn-light btn-sm" href="/messages">Lihat semua</a></div>
+  <% if (!recent.length) { %>
+    <div class="empty"><div class="ic"><i data-lucide="message-square"></i></div>Belum ada pesan. <a href="/send" style="color:var(--green);font-weight:600">Kirim pesan pertama</a></div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table class="table">
+      <tbody>
+      <% recent.forEach(function (m) { %>
+        <tr>
+          <td style="width:40px"><i data-lucide="<%= m.direction === 'in' ? 'arrow-down-left' : 'arrow-up-right' %>" style="color:<%= m.direction === 'in' ? 'var(--violet)' : 'var(--green)' %>"></i></td>
+          <td><b><%= m.direction === 'in' && m.sender_name ? m.sender_name : peer(m) %></b><div class="small muted"><%= m.message_type %></div></td>
+          <td class="clip muted"><%= m.body || '—' %></td>
+          <td data-status="<%= m.status %>"></td>
+          <td class="small muted" data-time="<%= m.created_at %>"></td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+
+<script>
+  document.querySelectorAll('[data-status]').forEach(el => el.innerHTML = UI.ticks(el.dataset.status));
+  document.querySelectorAll('[data-time]').forEach(el => el.textContent = UI.fmtTime(el.dataset.time));
+</script>
+<%- include('_bottom') %>
